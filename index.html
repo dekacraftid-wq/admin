@@ -457,7 +457,7 @@ tbody tr:last-child td{border-bottom:0}
             <div class="field"><label for="cCode">Kode kupon</label><input type="text" id="cCode" placeholder="mis. LAUNCHING20" required /><p class="hint">Huruf besar otomatis. Pembeli mengetik kode ini di checkout.</p></div>
             <div class="field"><label for="cType">Jenis potongan</label><select id="cType"><option value="percent">Persen (%)</option><option value="fixed">Nominal (Rp)</option></select></div>
             <div class="field"><label for="cValue">Nilai potongan</label><input type="number" id="cValue" min="1" placeholder="mis. 20 untuk 20%, atau 10000 untuk Rp10.000" required /></div>
-            <div class="field"><label for="cProduct">Berlaku untuk</label><select id="cProduct"><option value="">Semua produk</option></select></div>
+            <div class="field"><label>Berlaku untuk produk</label><div id="cProducts"><p class="hint">Memuat produk…</p></div><p class="hint">Centang produk yang boleh memakai kupon ini, bisa lebih dari satu. Tidak dicentang semua = berlaku untuk semua produk.</p></div>
             <div class="field"><label for="cMaxUses">Kuota pemakaian</label><input type="number" id="cMaxUses" min="0" placeholder="Kosongkan / 0 = unlimited" /><p class="hint">Isi angka kalau kuotanya terbatas, mis. 50. Kosongkan kalau unlimited.</p></div>
             <div class="field"><label for="cExpires">Tanggal habis (boleh kosong)</label><input type="date" id="cExpires" /></div>
             <div class="field"><label><input type="checkbox" id="cActive" checked /> Aktif</label></div>
@@ -988,7 +988,7 @@ function renderCoupons(){
     return "<tr>"
       +'<td data-label="Kode"><div class="cell-main">'+esc(c.code)+'</div><div class="cell-sub">'+(c.active===false?"Nonaktif":"Aktif")+"</div></td>"
       +'<td data-label="Potongan">'+esc(couponLabel(c))+"</td>"
-      +'<td data-label="Produk">'+esc(c.productId?productName(c.productId):"Semua produk")+"</td>"
+      +'<td data-label="Produk">'+esc((c.productIds&&c.productIds.length)?c.productIds.map(productName).join(", "):(c.productId?productName(c.productId):"Semua produk"))+"</td>"
       +'<td data-label="Habis">'+esc(c.expiresAt||"—")+"</td>"
       +'<td data-label="Aksi"><button class="btn-ghost" type="button" data-edit-coupon="'+esc(c.code)+'">Edit</button> '
       +'<button class="btn-ghost" type="button" data-del-coupon="'+esc(c.code)+'">Hapus</button></td></tr>';
@@ -998,11 +998,12 @@ function renderCoupons(){
 function loadCoupons(){
   apiFetch("/admin/products").then(function(r){
     state.products=asArray(r,["products","data","items"]);
-    var sel=$("cProduct"); var cur=sel.value;
-    sel.innerHTML='<option value="">Semua produk</option>'+state.products.map(function(p){
-      return '<option value="'+esc(p.productId||p.id)+'">'+esc(p.name||p.productId||p.id)+"</option>";
-    }).join("");
-    sel.value=cur;
+    var checked={};
+    document.querySelectorAll("#cProducts input[type=checkbox]:checked").forEach(function(x){ checked[x.value]=1; });
+    $("cProducts").innerHTML=state.products.map(function(p){
+      var id=p.productId||p.id;
+      return '<label style="display:block;margin:4px 0"><input type="checkbox" value="'+esc(id)+'"'+(checked[id]?" checked":"")+' /> '+esc(p.name||id)+"</label>";
+    }).join("") || '<p class="hint">Belum ada produk.</p>';
   }).catch(function(){});
   apiFetch("/admin/coupons").then(function(r){
     state.coupons=asArray(r,["coupons","data","items"]); renderCoupons();
@@ -1021,7 +1022,7 @@ $("couponForm").addEventListener("submit", function(e){
     code:$("cCode").value.trim().toUpperCase(),
     type:$("cType").value,
     value:parseInt($("cValue").value,10),
-    productId:$("cProduct").value,
+    productIds:Array.prototype.map.call(document.querySelectorAll("#cProducts input[type=checkbox]:checked"), function(x){ return x.value; }),
     maxUses:$("cMaxUses").value?parseInt($("cMaxUses").value,10):0,
     expiresAt:$("cExpires").value||"",
     active:$("cActive").checked
@@ -1043,7 +1044,7 @@ $("couponsWrap").addEventListener("click", function(e){
     var c=(state.coupons||[]).filter(function(x){return x.code===ed.getAttribute("data-edit-coupon");})[0];
     if(!c) return;
     $("cCode").value=c.code; $("cType").value=c.type; $("cValue").value=c.value;
-    $("cProduct").value=c.productId||""; $("cMaxUses").value=c.maxUses||"";
+    document.querySelectorAll("#cProducts input[type=checkbox]").forEach(function(x){ x.checked=(c.productIds||(c.productId?[c.productId]:[])).indexOf(x.value)!==-1; }); $("cMaxUses").value=c.maxUses||"";
     $("cExpires").value=c.expiresAt||""; $("cActive").checked=c.active!==false;
     $("couponFormTitle").textContent="Edit kupon "+c.code;
     $("btnSaveCoupon").textContent="Simpan perubahan";
