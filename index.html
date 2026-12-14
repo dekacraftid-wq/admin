@@ -304,7 +304,7 @@ tbody tr:last-child td{border-bottom:0}
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3D4B6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
         Produk
       </button>
-      <button class="nav-btn" type="button" data-nav="admins">
+      <button class="nav-btn" type="button" data-nav="admins" id="navAdmins" style="display:none">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3D4B6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         Admin
       </button>
@@ -443,7 +443,7 @@ tbody tr:last-child td{border-bottom:0}
 
     <!-- ===== ADMIN ===== -->
     <section class="section" id="sec-admins">
-      <div class="page-head"><h1>Admin</h1><p>Daftar akun yang bisa masuk dashboard ini. Admin baru harus sudah punya akun Firebase (daftar dulu seperti member biasa), lalu tambahkan emailnya di sini.</p></div>
+      <div class="page-head"><h1>Admin</h1><p>Hanya admin utama yang bisa menambah atau mencabut admin. Admin undangan tidak bisa mengundang admin lain. Admin baru harus sudah punya akun Firebase (daftar dulu seperti member biasa), lalu tambahkan emailnya di sini.</p></div>
       <div class="card" style="margin-top:0">
         <h2>Tambah admin</h2>
         <p class="sub">Admin yang ditambahkan langsung bisa login ke dashboard ini pakai akunnya sendiri.</p>
@@ -510,7 +510,7 @@ try { auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch(e){}
 var $ = function(id){ return document.getElementById(id); };
 var veil=$("veil"), loginView=$("loginView"), notAdminView=$("notAdminView"), appView=$("appView");
 
-var state = { user:null, members:[], orders:[], products:[], admins:[], orderFilter:"", editingId:null, pendingInvoice:null, verified:false };
+var state = { superAdmin:false, user:null, members:[], orders:[], products:[], admins:[], orderFilter:"", editingId:null, pendingInvoice:null, verified:false };
 
 /* ---------- helpers ---------- */
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
@@ -948,16 +948,31 @@ function renderAdmins(){
     return "<tr>"
       +'<td data-label="Admin"><div class="cell-main">'+esc(a.name||a.email||"Admin")+'</div><div class="cell-sub">'+esc(a.email||"")+"</div></td>"
       +'<td data-label="Ditambahkan">'+fmtDate(a.addedAt)+"</td>"
-      +'<td data-label="Oleh">'+esc(a.addedBy||"—")+"</td></tr>";
+      +'<td data-label="Oleh">'+esc(a.addedBy||"—")+'</td>'
+      +'<td data-label="Aksi"><button class="btn-ghost" type="button" data-remove-admin="'+esc(a.uid||"")+'" data-admin-email="'+esc(a.email||"")+'">Cabut admin</button></td></tr>';
   }).join("");
-  w.innerHTML='<div class="tbl-wrap"><table><thead><tr><th>Admin</th><th>Ditambahkan</th><th>Oleh</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
+  w.innerHTML='<div class="tbl-wrap"><table><thead><tr><th>Admin</th><th>Ditambahkan</th><th>Oleh</th><th>Aksi</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
 }
 function loadAdmins(){
   $("adminsWrap").innerHTML='<div class="empty">Memuat daftar admin…</div>';
   apiFetch("/admin/admins").then(function(r){
     state.admins=asArray(r,["admins","data","items"]); renderAdmins();
-  }).catch(function(e){ if(e.status===403){ goNotAdmin(); return; } errBox("adminsWrap", loadAdmins); });
+  }).catch(function(e){ if(e.status===403){ $("adminsWrap").innerHTML='<div class="empty">Menu admin hanya untuk admin utama.</div>'; return; } errBox("adminsWrap", loadAdmins); });
 }
+$("adminsWrap").addEventListener("click", function(e){
+  var btn=e.target.closest("[data-remove-admin]"); if(!btn) return;
+  var uid=btn.getAttribute("data-remove-admin"), email=btn.getAttribute("data-admin-email");
+  if(!uid) return;
+  if(!confirm("Cabut akses admin "+(email||"ini")+"? Dia tetap jadi member biasa.")) return;
+  btn.disabled=true; btn.textContent="Mencabut…";
+  apiFetch("/admin/admins/"+encodeURIComponent(uid), { method:"DELETE" }).then(function(){
+    showMsg("adminMsg", true, (email||"Admin")+" sudah dicabut dari admin.");
+    loadAdmins();
+  }).catch(function(err){
+    btn.disabled=false; btn.textContent="Cabut admin";
+    showMsg("adminMsg", false, "Gagal mencabut admin: "+err.message);
+  });
+});
 $("btnRefreshAdmins").addEventListener("click", loadAdmins);
 $("adminForm").addEventListener("submit", function(e){
   e.preventDefault();
@@ -1019,6 +1034,11 @@ auth.onAuthStateChanged(function(user){
   $("userName").textContent=name;
   $("greetTitle").textContent="Halo, "+name;
   $("avatarInitial").textContent=(name||"A").charAt(0).toUpperCase();
+  /* Menu Admin hanya tampil untuk admin utama */
+  apiFetch("/admin/me").then(function(r){
+    state.superAdmin=!!(r&&r.superAdmin);
+    $("navAdmins").style.display=state.superAdmin?"":"none";
+  }).catch(function(){ $("navAdmins").style.display="none"; });
   /* Verifikasi admin lewat endpoint admin: 403 = bukan admin */
   apiFetch("/admin/members").then(function(r){
     state.members=asArray(r,["members","data","items"]);
