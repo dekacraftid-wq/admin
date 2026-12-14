@@ -1002,7 +1002,7 @@ function loadCoupons(){
     document.querySelectorAll("#cProducts input[type=checkbox]:checked").forEach(function(x){ checked[x.value]=1; });
     $("cProducts").innerHTML=state.products.map(function(p){
       var id=p.productId||p.id;
-      return '<label style="display:block;margin:4px 0"><input type="checkbox" value="'+esc(id)+'"'+(checked[id]?" checked":"")+' /> '+esc(p.name||id)+"</label>";
+      return '<label style="display:flex;align-items:center;gap:8px;margin:6px 0;font-weight:600"><input type="checkbox" style="width:18px;height:18px;flex:none" value="'+esc(id)+'"'+(checked[id]?" checked":"")+' /> '+esc(p.name||id)+"</label>";
     }).join("") || '<p class="hint">Belum ada produk.</p>';
   }).catch(function(){});
   apiFetch("/admin/coupons").then(function(r){
