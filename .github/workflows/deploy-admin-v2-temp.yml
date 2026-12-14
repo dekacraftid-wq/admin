@@ -1,0 +1,17 @@
+name: Deploy admin v2 temporary
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rename:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rename admin v2 to index
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git mv -f admin-v2-upload.html index.html
+          git commit -m "Deploy admin Ruang Mentor v2"
+          git push
