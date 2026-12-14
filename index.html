@@ -304,6 +304,10 @@ tbody tr:last-child td{border-bottom:0}
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3D4B6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
         Produk
       </button>
+      <button class="nav-btn" type="button" data-nav="coupons">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3D4B6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><line x1="13" y1="5" x2="13" y2="19"/></svg>
+        Kupon
+      </button>
       <button class="nav-btn" type="button" data-nav="admins" id="navAdmins" style="display:none">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3D4B6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         Admin
@@ -443,6 +447,31 @@ tbody tr:last-child td{border-bottom:0}
     </section>
 
     <!-- ===== ADMIN ===== -->
+    <section class="section" id="sec-coupons">
+      <div class="page-head"><h1>Kupon</h1><p>Buat kode kupon potongan harga. Pembeli memasukkan kode di halaman checkout, potongan dihitung server. Kupon bisa persen atau nominal, bisa kuota terbatas atau unlimited, bisa khusus satu produk atau semua produk.</p></div>
+      <div class="card">
+        <h2 id="couponFormTitle">Buat kupon</h2>
+        <div id="couponMsg"></div>
+        <form id="couponForm">
+          <div class="form-grid">
+            <div class="field"><label for="cCode">Kode kupon</label><input type="text" id="cCode" placeholder="mis. LAUNCHING20" required /><p class="hint">Huruf besar otomatis. Pembeli mengetik kode ini di checkout.</p></div>
+            <div class="field"><label for="cType">Jenis potongan</label><select id="cType"><option value="percent">Persen (%)</option><option value="fixed">Nominal (Rp)</option></select></div>
+            <div class="field"><label for="cValue">Nilai potongan</label><input type="number" id="cValue" min="1" placeholder="mis. 20 untuk 20%, atau 10000 untuk Rp10.000" required /></div>
+            <div class="field"><label for="cProduct">Berlaku untuk</label><select id="cProduct"><option value="">Semua produk</option></select></div>
+            <div class="field"><label for="cMaxUses">Kuota pemakaian</label><input type="number" id="cMaxUses" min="0" placeholder="Kosongkan / 0 = unlimited" /><p class="hint">Isi angka kalau kuotanya terbatas, mis. 50. Kosongkan kalau unlimited.</p></div>
+            <div class="field"><label for="cExpires">Tanggal habis (boleh kosong)</label><input type="date" id="cExpires" /></div>
+            <div class="field"><label><input type="checkbox" id="cActive" checked /> Aktif</label></div>
+          </div>
+          <button class="btn-primary" type="submit" id="btnSaveCoupon" style="width:auto;padding-left:28px;padding-right:28px">Simpan kupon</button>
+          <button class="btn-ghost" type="button" id="btnCancelCoupon" style="display:none">Batal edit</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Daftar kupon</h2>
+        <div id="couponsWrap"><div class="empty">Memuat kupon…</div></div>
+      </div>
+    </section>
+
     <section class="section" id="sec-admins">
       <div class="page-head"><h1>Admin</h1><p>Hanya admin utama yang bisa menambah atau mencabut admin. Admin undangan tidak bisa mengundang admin lain. Admin baru harus sudah punya akun Firebase (daftar dulu seperti member biasa), lalu tambahkan emailnya di sini.</p></div>
       <div class="card" style="margin-top:0">
@@ -588,13 +617,14 @@ function goNotAdmin(){
 var navBtns = document.querySelectorAll("[data-nav]");
 function switchSection(name){
   navBtns.forEach(function(b){ b.classList.toggle("active", b.getAttribute("data-nav")===name); });
-  ["dashboard","members","orders","products","admins"].forEach(function(s){
+  ["dashboard","members","orders","products","coupons","admins"].forEach(function(s){
     $("sec-"+s).classList.toggle("show", s===name);
   });
   window.scrollTo(0,0);
   if(name==="members") loadMembers();
   if(name==="orders"){ loadOrders(); fillManualProducts(); }
   if(name==="products") loadProducts();
+  if(name==="coupons") loadCoupons();
   if(name==="admins") loadAdmins();
   if(name==="dashboard") loadDashboard();
 }
@@ -943,6 +973,91 @@ function loadProducts(){
   }).catch(function(e){ if(e.status===403){ goNotAdmin(); return; } errBox("productsWrap", loadProducts); });
 }
 $("btnRefreshProducts").addEventListener("click", loadProducts);
+
+
+/* ---------- Kupon ---------- */
+function couponLabel(c){
+  var pot = c.type==="fixed" ? fmtRp(c.value) : c.value+"%";
+  var kuota = c.maxUses>0 ? (c.usedCount||0)+"/"+c.maxUses+" terpakai" : (c.usedCount||0)+" terpakai · unlimited";
+  return pot+" · "+kuota;
+}
+function renderCoupons(){
+  var w=$("couponsWrap");
+  if(!state.coupons||!state.coupons.length){ w.innerHTML='<div class="tbl-wrap"><div class="empty">Belum ada kupon. Buat kupon pertama di form atas.</div></div>'; return; }
+  var rows=state.coupons.map(function(c){
+    return "<tr>"
+      +'<td data-label="Kode"><div class="cell-main">'+esc(c.code)+'</div><div class="cell-sub">'+(c.active===false?"Nonaktif":"Aktif")+"</div></td>"
+      +'<td data-label="Potongan">'+esc(couponLabel(c))+"</td>"
+      +'<td data-label="Produk">'+esc(c.productId?productName(c.productId):"Semua produk")+"</td>"
+      +'<td data-label="Habis">'+esc(c.expiresAt||"—")+"</td>"
+      +'<td data-label="Aksi"><button class="btn-ghost" type="button" data-edit-coupon="'+esc(c.code)+'">Edit</button> '
+      +'<button class="btn-ghost" type="button" data-del-coupon="'+esc(c.code)+'">Hapus</button></td></tr>';
+  }).join("");
+  w.innerHTML='<div class="tbl-wrap"><table><thead><tr><th>Kode</th><th>Potongan</th><th>Produk</th><th>Habis</th><th>Aksi</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
+}
+function loadCoupons(){
+  apiFetch("/admin/products").then(function(r){
+    state.products=asArray(r,["products","data","items"]);
+    var sel=$("cProduct"); var cur=sel.value;
+    sel.innerHTML='<option value="">Semua produk</option>'+state.products.map(function(p){
+      return '<option value="'+esc(p.productId||p.id)+'">'+esc(p.name||p.productId||p.id)+"</option>";
+    }).join("");
+    sel.value=cur;
+  }).catch(function(){});
+  apiFetch("/admin/coupons").then(function(r){
+    state.coupons=asArray(r,["coupons","data","items"]); renderCoupons();
+  }).catch(function(e){ if(e.status===403){ goNotAdmin(); return; } errBox("couponsWrap", loadCoupons); });
+}
+function resetCouponForm(){
+  $("couponForm").reset(); $("cActive").checked=true;
+  $("couponFormTitle").textContent="Buat kupon";
+  $("btnSaveCoupon").textContent="Simpan kupon";
+  $("btnCancelCoupon").style.display="none";
+}
+$("btnCancelCoupon").addEventListener("click", resetCouponForm);
+$("couponForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  var body={
+    code:$("cCode").value.trim().toUpperCase(),
+    type:$("cType").value,
+    value:parseInt($("cValue").value,10),
+    productId:$("cProduct").value,
+    maxUses:$("cMaxUses").value?parseInt($("cMaxUses").value,10):0,
+    expiresAt:$("cExpires").value||"",
+    active:$("cActive").checked
+  };
+  if(!body.code||isNaN(body.value)||body.value<=0){ showMsg("couponMsg", false, "Kode dan nilai potongan wajib diisi benar."); return; }
+  var btn=$("btnSaveCoupon"); btn.disabled=true; btn.textContent="Menyimpan…";
+  apiFetch("/admin/coupons", { method:"POST", body:body }).then(function(){
+    btn.disabled=false; resetCouponForm();
+    showMsg("couponMsg", true, "Kupon "+body.code+" tersimpan. Pembeli bisa memakainya di checkout.");
+    loadCoupons();
+  }).catch(function(err){
+    btn.disabled=false; btn.textContent="Simpan kupon";
+    showMsg("couponMsg", false, "Gagal menyimpan kupon: "+err.message);
+  });
+});
+$("couponsWrap").addEventListener("click", function(e){
+  var ed=e.target.closest("[data-edit-coupon]"), del=e.target.closest("[data-del-coupon]");
+  if(ed){
+    var c=(state.coupons||[]).filter(function(x){return x.code===ed.getAttribute("data-edit-coupon");})[0];
+    if(!c) return;
+    $("cCode").value=c.code; $("cType").value=c.type; $("cValue").value=c.value;
+    $("cProduct").value=c.productId||""; $("cMaxUses").value=c.maxUses||"";
+    $("cExpires").value=c.expiresAt||""; $("cActive").checked=c.active!==false;
+    $("couponFormTitle").textContent="Edit kupon "+c.code;
+    $("btnSaveCoupon").textContent="Simpan perubahan";
+    $("btnCancelCoupon").style.display="";
+    window.scrollTo(0,0);
+  }
+  if(del){
+    var code=del.getAttribute("data-del-coupon");
+    if(!confirm("Hapus kupon "+code+"? Kode ini tidak bisa dipakai lagi.")) return;
+    apiFetch("/admin/coupons/"+encodeURIComponent(code), { method:"DELETE" }).then(function(){
+      showMsg("couponMsg", true, "Kupon "+code+" dihapus."); loadCoupons();
+    }).catch(function(err){ showMsg("couponMsg", false, "Gagal menghapus kupon: "+err.message); });
+  }
+});
 
 /* ---------- Admins ---------- */
 function renderAdmins(){
