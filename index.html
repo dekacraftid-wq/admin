@@ -163,6 +163,13 @@ tbody tr:last-child td{border-bottom:0}
 .btn-icon:hover{border-color:var(--red)}
 .btn-add-link{display:inline-flex;align-items:center;gap:8px;background:var(--white);border:1.5px dashed var(--orange);color:var(--orange-dark);font-weight:700;font-size:.9rem;padding:10px 18px;border-radius:11px;min-height:44px}
 .btn-add-link:hover{background:var(--orange-soft)}
+.lesson-row{border:1.5px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;background:var(--white)}
+.lesson-row .lr-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.lesson-row input{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:11px;font-size:.92rem;color:var(--navy);background:var(--white);min-height:46px}
+.lesson-row input:focus{outline:none;border-color:var(--orange)}
+.lesson-row .lr-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.lesson-row .lr-num{font-weight:800;color:var(--orange-dark);font-size:.85rem;margin-bottom:8px}
+@media(max-width:640px){.lesson-row .lr-grid{grid-template-columns:1fr}}
 
 /* ---------- Products ---------- */
 .prod-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
@@ -412,6 +419,12 @@ tbody tr:last-child td{border-bottom:0}
             <p class="hint" style="margin:0 0 12px">Link ini tampil langsung di member area setelah member membeli. Boleh dikosongkan dulu dan diisi belakangan lewat tombol Edit.</p>
             <div id="linksEditor"></div>
             <button class="btn-add-link" type="button" id="btnAddLink">+ Tambah link</button>
+          </div>
+          <div class="field" style="margin-top:14px">
+            <label>Materi kelas (video)</label>
+            <p class="hint" style="margin:0 0 12px">Isi kalau produk ini kelas video berurutan — member akan melihat daftar materi, tombol Sebelumnya/Berikutnya, dan progresnya di member area. Kalau produk ini tools/aplikasi (seperti Vidora), kosongkan saja bagian ini, cukup isi Link akses di atas. Urutan materi dari atas ke bawah; bab boleh dikosongkan kalau tidak pakai bab.</p>
+            <div id="lessonsEditor"></div>
+            <button class="btn-add-link" type="button" id="btnAddLesson">+ Tambah materi</button>
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
             <button class="btn-primary" type="submit" id="btnSaveProduct" style="width:auto;padding-left:30px;padding-right:30px">Simpan produk</button>
@@ -768,6 +781,56 @@ function collectLinks(){
   return links;
 }
 $("btnAddLink").addEventListener("click", function(){ $("linksEditor").appendChild(linkRow()); });
+function renumberLessons(){
+  $("lessonsEditor").querySelectorAll(".lesson-row").forEach(function(row,i){
+    var n=row.querySelector(".lr-num"); if(n) n.textContent="Materi "+(i+1);
+  });
+}
+function lessonRow(lesson){
+  lesson=lesson||{};
+  var row=document.createElement("div"); row.className="lesson-row";
+  row.dataset.lessonId=lesson.id||"";
+  row.innerHTML='<div class="lr-num">Materi</div><div class="lr-grid">'
+    +'<input class="ls-chapter" type="text" placeholder="Nama bab (boleh kosong), mis: Persiapan" value="'+esc(lesson.chapter||"")+'" aria-label="Nama bab" />'
+    +'<input class="ls-title" type="text" placeholder="Judul materi, mis: Cara install aplikasinya" value="'+esc(lesson.title||"")+'" aria-label="Judul materi" />'
+    +'<input class="ls-url" type="url" placeholder="Link video YouTube https://…" value="'+esc(lesson.url||"")+'" aria-label="Link video materi" />'
+    +'<input class="ls-duration" type="number" min="0" step="1" placeholder="Durasi (menit), mis: 10" value="'+(lesson.durationMin!=null&&lesson.durationMin!==""?esc(String(lesson.durationMin)):"")+'" aria-label="Durasi menit" />'
+    +'<input class="ls-filelabel" type="text" placeholder="Label file pendukung (boleh kosong), mis: Panduan PDF" value="'+esc(lesson.fileLabel||"")+'" aria-label="Label file pendukung" />'
+    +'<input class="ls-fileurl" type="url" placeholder="Link file pendukung https://… (boleh kosong)" value="'+esc(lesson.fileUrl||"")+'" aria-label="Link file pendukung" />'
+    +'</div><div class="lr-actions">'
+    +'<button class="btn-small ghost ls-up" type="button">↑ Naik</button>'
+    +'<button class="btn-small ghost ls-down" type="button">↓ Turun</button>'
+    +'<button class="btn-small ghost ls-del" type="button">Hapus materi</button>'
+    +'</div>';
+  row.querySelector(".ls-del").addEventListener("click", function(){ row.remove(); renumberLessons(); });
+  row.querySelector(".ls-up").addEventListener("click", function(){
+    var prev=row.previousElementSibling; if(prev){ row.parentNode.insertBefore(row,prev); renumberLessons(); }
+  });
+  row.querySelector(".ls-down").addEventListener("click", function(){
+    var next=row.nextElementSibling; if(next){ row.parentNode.insertBefore(next,row); renumberLessons(); }
+  });
+  return row;
+}
+function collectLessons(){
+  var lessons=[];
+  $("lessonsEditor").querySelectorAll(".lesson-row").forEach(function(row){
+    var title=row.querySelector(".ls-title").value.trim();
+    var url=row.querySelector(".ls-url").value.trim();
+    if(!title && !url) return;
+    var dur=parseFloat(row.querySelector(".ls-duration").value);
+    lessons.push({
+      id: row.dataset.lessonId||"",
+      chapter: row.querySelector(".ls-chapter").value.trim(),
+      title: title,
+      url: url,
+      durationMin: isNaN(dur)?0:dur,
+      fileLabel: row.querySelector(".ls-filelabel").value.trim(),
+      fileUrl: row.querySelector(".ls-fileurl").value.trim()
+    });
+  });
+  return lessons;
+}
+$("btnAddLesson").addEventListener("click", function(){ $("lessonsEditor").appendChild(lessonRow()); renumberLessons(); });
 function slugify(s){ return s.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 $("pName").addEventListener("input", function(){ if(!state.editingId && !$("pId").dataset.touched) $("pId").value=slugify(this.value); });
 $("pId").addEventListener("input", function(){ this.dataset.touched="1"; this.value=slugify(this.value); });
@@ -776,6 +839,7 @@ function resetProductForm(){
   state.editingId=null;
   $("productForm").reset(); $("pActive").checked=true; $("pId").disabled=false; delete $("pId").dataset.touched;
   $("linksEditor").innerHTML=""; $("linksEditor").appendChild(linkRow());
+  $("lessonsEditor").innerHTML="";
   $("productFormTitle").textContent="Tambah produk";
   $("productFormSub").textContent="Isi nama, harga, dan link aksesnya. Link bisa lebih dari satu — misalnya link Drive buat file dan link YouTube buat rekaman kelas.";
   $("btnSaveProduct").textContent="Simpan produk";
@@ -793,6 +857,9 @@ function editProduct(p){
   var links=p.links||[];
   if(links.length) links.forEach(function(l){ $("linksEditor").appendChild(linkRow(l)); });
   else $("linksEditor").appendChild(linkRow());
+  $("lessonsEditor").innerHTML="";
+  (p.lessons||[]).forEach(function(l){ $("lessonsEditor").appendChild(lessonRow(l)); });
+  renumberLessons();
   $("productFormTitle").textContent="Edit produk: "+(p.name||state.editingId);
   $("productFormSub").textContent="ID produk tidak bisa diubah. Perubahan harga dan link langsung berlaku setelah disimpan.";
   $("btnSaveProduct").textContent="Simpan perubahan";
@@ -807,7 +874,7 @@ $("productForm").addEventListener("submit", function(e){
   if(!name){ showMsg("productMsg", false, "Nama produk wajib diisi."); return; }
   if(!pid){ showMsg("productMsg", false, "ID produk wajib diisi (huruf kecil, angka, strip)."); return; }
   if(isNaN(price)||price<0){ showMsg("productMsg", false, "Harga wajib diisi dengan angka yang benar."); return; }
-  var body={ productId:pid, name:name, priceIdr:price, links:collectLinks(), active:$("pActive").checked };
+  var body={ productId:pid, name:name, priceIdr:price, links:collectLinks(), lessons:collectLessons(), active:$("pActive").checked };
   var btn=$("btnSaveProduct"); btn.disabled=true; btn.textContent="Menyimpan…";
   var req = state.editingId
     ? apiFetch("/admin/products/"+encodeURIComponent(state.editingId), { method:"PUT", body:body })
