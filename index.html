@@ -990,8 +990,8 @@ function renderCoupons(){
       +'<td data-label="Potongan">'+esc(couponLabel(c))+"</td>"
       +'<td data-label="Produk">'+esc((c.productIds&&c.productIds.length)?c.productIds.map(productName).join(", "):(c.productId?productName(c.productId):"Semua produk"))+"</td>"
       +'<td data-label="Habis">'+esc(c.expiresAt||"—")+"</td>"
-      +'<td data-label="Aksi"><button class="btn-ghost" type="button" data-edit-coupon="'+esc(c.code)+'">Edit</button> '
-      +'<button class="btn-ghost" type="button" data-del-coupon="'+esc(c.code)+'">Hapus</button></td></tr>';
+      +'<td data-label="Aksi"><button class="btn-ghost" type="button" data-edit-coupon="'+esc(c.id||c.code)+'">Edit</button> '
+      +'<button class="btn-ghost" type="button" data-del-coupon="'+esc(c.id||c.code)+'" data-del-code="'+esc(c.code)+'">Hapus</button></td></tr>';
   }).join("");
   w.innerHTML='<div class="tbl-wrap"><table><thead><tr><th>Kode</th><th>Potongan</th><th>Produk</th><th>Habis</th><th>Aksi</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
 }
@@ -1010,6 +1010,7 @@ function loadCoupons(){
   }).catch(function(e){ if(e.status===403){ goNotAdmin(); return; } errBox("couponsWrap", loadCoupons); });
 }
 function resetCouponForm(){
+  state.editingCouponId=null;
   $("couponForm").reset(); $("cActive").checked=true;
   $("couponFormTitle").textContent="Buat kupon";
   $("btnSaveCoupon").textContent="Simpan kupon";
@@ -1019,6 +1020,7 @@ $("btnCancelCoupon").addEventListener("click", resetCouponForm);
 $("couponForm").addEventListener("submit", function(e){
   e.preventDefault();
   var body={
+    id:state.editingCouponId||"",
     code:$("cCode").value.trim().toUpperCase(),
     type:$("cType").value,
     value:parseInt($("cValue").value,10),
@@ -1041,9 +1043,9 @@ $("couponForm").addEventListener("submit", function(e){
 $("couponsWrap").addEventListener("click", function(e){
   var ed=e.target.closest("[data-edit-coupon]"), del=e.target.closest("[data-del-coupon]");
   if(ed){
-    var c=(state.coupons||[]).filter(function(x){return x.code===ed.getAttribute("data-edit-coupon");})[0];
+    var c=(state.coupons||[]).filter(function(x){return (x.id||x.code)===ed.getAttribute("data-edit-coupon");})[0];
     if(!c) return;
-    $("cCode").value=c.code; $("cType").value=c.type; $("cValue").value=c.value;
+    state.editingCouponId=c.id||c.code; $("cCode").value=c.code; $("cType").value=c.type; $("cValue").value=c.value;
     document.querySelectorAll("#cProducts input[type=checkbox]").forEach(function(x){ x.checked=(c.productIds||(c.productId?[c.productId]:[])).indexOf(x.value)!==-1; }); $("cMaxUses").value=c.maxUses||"";
     $("cExpires").value=c.expiresAt||""; $("cActive").checked=c.active!==false;
     $("couponFormTitle").textContent="Edit kupon "+c.code;
@@ -1052,9 +1054,9 @@ $("couponsWrap").addEventListener("click", function(e){
     window.scrollTo(0,0);
   }
   if(del){
-    var code=del.getAttribute("data-del-coupon");
+    var code=del.getAttribute("data-del-code")||del.getAttribute("data-del-coupon"); var delId=del.getAttribute("data-del-coupon");
     if(!confirm("Hapus kupon "+code+"? Kode ini tidak bisa dipakai lagi.")) return;
-    apiFetch("/admin/coupons/"+encodeURIComponent(code), { method:"DELETE" }).then(function(){
+    apiFetch("/admin/coupons/"+encodeURIComponent(delId), { method:"DELETE" }).then(function(){
       showMsg("couponMsg", true, "Kupon "+code+" dihapus."); loadCoupons();
     }).catch(function(err){ showMsg("couponMsg", false, "Gagal menghapus kupon: "+err.message); });
   }
