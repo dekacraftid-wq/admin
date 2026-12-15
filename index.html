@@ -427,7 +427,7 @@ tbody tr:last-child td{border-bottom:0}
           </div>
           <div class="field" style="margin-top:14px">
             <label>Materi kelas (video)</label>
-            <p class="hint" style="margin:0 0 12px">Isi kalau produk ini kelas video berurutan — member akan melihat daftar materi, tombol Sebelumnya/Berikutnya, dan progresnya di member area. Kalau produk ini tools/aplikasi (seperti Vidora), kosongkan saja bagian ini, cukup isi Link akses di atas. Urutan materi dari atas ke bawah; bab boleh dikosongkan kalau tidak pakai bab.</p>
+            <p class="hint" style="margin:0 0 12px">Isi kalau produk ini kelas video berurutan — member akan melihat daftar materi, tombol Sebelumnya/Berikutnya, dan progresnya di member area. Kalau produk ini tools/aplikasi (seperti Vidora), kosongkan saja bagian ini, cukup isi Link akses di atas. Urutan materi dari atas ke bawah. Nama bab itu judul kelompoknya, misal Persiapan atau Webinar; materi dengan nama bab sama tampil satu kelompok di member area. Kosongkan nama bab kalau tidak pakai bab. Durasi boleh kosong.</p>
             <div id="lessonsEditor"></div>
             <button class="btn-add-link" type="button" id="btnAddLesson">+ Tambah materi</button>
           </div>
@@ -822,10 +822,10 @@ function lessonRow(lesson){
   var row=document.createElement("div"); row.className="lesson-row";
   row.dataset.lessonId=lesson.id||"";
   row.innerHTML='<div class="lr-num">Materi</div><div class="lr-grid">'
-    +'<input class="ls-chapter" type="text" placeholder="Nama bab (boleh kosong), mis: Persiapan" value="'+esc(lesson.chapter||"")+'" aria-label="Nama bab" />'
+    +'<input class="ls-chapter" type="text" placeholder="Nama bab, mis: Persiapan (boleh kosong)" value="'+esc(lesson.chapter||"")+'" aria-label="Nama bab" />'
     +'<input class="ls-title" type="text" placeholder="Judul materi, mis: Cara install aplikasinya" value="'+esc(lesson.title||"")+'" aria-label="Judul materi" />'
     +'<input class="ls-url" type="url" placeholder="Link video YouTube https://…" value="'+esc(lesson.url||"")+'" aria-label="Link video materi" />'
-    +'<input class="ls-duration" type="number" min="0" step="1" placeholder="Durasi (menit), mis: 10" value="'+(lesson.durationMin!=null&&lesson.durationMin!==""?esc(String(lesson.durationMin)):"")+'" aria-label="Durasi menit" />'
+    +'<input class="ls-duration" type="number" min="0" step="1" placeholder="Durasi menit, mis: 10 (boleh kosong)" value="'+(lesson.durationMin!=null&&lesson.durationMin!==""?esc(String(lesson.durationMin)):"")+'" aria-label="Durasi menit" />'
     +'<input class="ls-filelabel" type="text" placeholder="Label file pendukung (boleh kosong), mis: Panduan PDF" value="'+esc(lesson.fileLabel||"")+'" aria-label="Label file pendukung" />'
     +'<input class="ls-fileurl" type="url" placeholder="Link file pendukung https://… (boleh kosong)" value="'+esc(lesson.fileUrl||"")+'" aria-label="Link file pendukung" />'
     +'<input class="ls-image" type="url" placeholder="Link gambar info (boleh kosong), tampil besar di materi" value="'+esc(lesson.imageUrl||"")+'" aria-label="Link gambar materi" style="grid-column:1/-1" />'
@@ -865,7 +865,7 @@ function collectLessons(){
   });
   return lessons;
 }
-$("btnAddLesson").addEventListener("click", function(){ $("lessonsEditor").appendChild(lessonRow()); renumberLessons(); });
+$("btnAddLesson").addEventListener("click", function(){ var rows=$("lessonsEditor").querySelectorAll(".lesson-row"); var lastChapter=rows.length?rows[rows.length-1].querySelector(".ls-chapter").value:""; $("lessonsEditor").appendChild(lessonRow({chapter:lastChapter})); renumberLessons(); });
 function slugify(s){ return s.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 $("pName").addEventListener("input", function(){ if(!state.editingId && !$("pId").dataset.touched) $("pId").value=slugify(this.value); });
 $("pId").addEventListener("input", function(){ this.dataset.touched="1"; this.value=slugify(this.value); });
