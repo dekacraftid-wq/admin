@@ -828,6 +828,7 @@ function lessonRow(lesson){
     +'<input class="ls-duration" type="number" min="0" step="1" placeholder="Durasi (menit), mis: 10" value="'+(lesson.durationMin!=null&&lesson.durationMin!==""?esc(String(lesson.durationMin)):"")+'" aria-label="Durasi menit" />'
     +'<input class="ls-filelabel" type="text" placeholder="Label file pendukung (boleh kosong), mis: Panduan PDF" value="'+esc(lesson.fileLabel||"")+'" aria-label="Label file pendukung" />'
     +'<input class="ls-fileurl" type="url" placeholder="Link file pendukung https://… (boleh kosong)" value="'+esc(lesson.fileUrl||"")+'" aria-label="Link file pendukung" />'
+    +'<input class="ls-image" type="url" placeholder="Link gambar info (boleh kosong), tampil besar di materi" value="'+esc(lesson.imageUrl||"")+'" aria-label="Link gambar materi" style="grid-column:1/-1" />'
     +'<textarea class="ls-text" rows="3" placeholder="Tulisan keterangan (boleh kosong). Kalau diisi, materi tampil sebagai tulisan, link video boleh kosong. Link di dalam tulisan otomatis bisa diklik." aria-label="Tulisan keterangan materi" style="grid-column:1/-1">'+esc(lesson.text||"")+'</textarea>'
     +'</div><div class="lr-actions">'
     +'<button class="btn-small ghost ls-up" type="button">↑ Naik</button>'
@@ -858,7 +859,8 @@ function collectLessons(){
       durationMin: isNaN(dur)?0:dur,
       fileLabel: row.querySelector(".ls-filelabel").value.trim(),
       fileUrl: row.querySelector(".ls-fileurl").value.trim(),
-      text: text
+      text: text,
+      imageUrl: row.querySelector(".ls-image").value.trim()
     });
   });
   return lessons;
