@@ -417,6 +417,7 @@ tbody tr:last-child td{border-bottom:0}
             <div class="field"><label for="pId">ID produk (slug)</label><input type="text" id="pId" placeholder="kelas-shopee" autocomplete="off" required /><p class="hint">Huruf kecil, angka, dan tanda strip saja. Dipakai di link checkout, jadi jangan diubah setelah produk terjual.</p></div>
             <div class="field"><label for="pOldPrice">Harga awal dicoret (Rp, boleh kosong)</label><input type="number" id="pOldPrice" min="0" step="1000" placeholder="mis. 100000" inputmode="numeric" /><p class="hint">Misal harga awal Rp100.000 dicoret, harga promo di sebelahnya Rp50.000. Kosongkan kalau tidak ada promo.</p></div>
             <div class="field"><label for="pPrice">Harga promo / jual (Rp)</label><input type="number" id="pPrice" min="0" step="1000" placeholder="150000" inputmode="numeric" required /><p class="hint">Tulis angka saja, tanpa titik. Contoh: 150000 untuk Rp150.000.</p></div>
+            <div class="field"><label for="pCouponNote">Catatan kupon di checkout (boleh kosong)</label><input type="text" id="pCouponNote" maxlength="200" placeholder="Misal: Pakai kode RUANGMENTOR buat diskon 50%" /><p class="hint">Tampil di halaman checkout produk ini, di bawah kolom kode kupon. Kosongkan kalau tidak perlu.</p></div>
             <div class="field"><label>Status produk</label><div class="check-row"><label><input type="checkbox" id="pActive" checked /> Aktif (bisa dibeli &amp; tampil di member area)</label></div></div>
           </div>
           <div class="field" style="margin-top:6px">
@@ -888,6 +889,7 @@ function editProduct(p){
   $("pName").value=p.name||""; $("pId").value=state.editingId; $("pId").disabled=true; $("pId").dataset.touched="1";
   $("pPrice").value=p.priceIdr!=null?p.priceIdr:"";
   $("pOldPrice").value=p.oldPriceIdr?p.oldPriceIdr:"";
+  $("pCouponNote").value=p.couponNote||"";
   $("pActive").checked=p.active!==false;
   $("linksEditor").innerHTML="";
   var links=p.links||[];
@@ -912,7 +914,7 @@ $("productForm").addEventListener("submit", function(e){
   if(!pid){ showMsg("productMsg", false, "ID produk wajib diisi (huruf kecil, angka, strip)."); return; }
   if(isNaN(price)||price<0){ showMsg("productMsg", false, "Harga wajib diisi dengan angka yang benar."); return; }
   if(oldPriceRaw&&(isNaN(oldPrice)||oldPrice<=price)){ showMsg("productMsg", false, "Harga awal dicoret harus lebih besar dari harga promo."); return; }
-  var body={ productId:pid, name:name, priceIdr:price, oldPriceIdr:oldPrice, links:collectLinks(), lessons:collectLessons(), active:$("pActive").checked };
+  var body={ productId:pid, name:name, priceIdr:price, oldPriceIdr:oldPrice, couponNote:$("pCouponNote").value.trim(), links:collectLinks(), lessons:collectLessons(), active:$("pActive").checked };
   var btn=$("btnSaveProduct"); btn.disabled=true; btn.textContent="Menyimpan…";
   var req = state.editingId
     ? apiFetch("/admin/products/"+encodeURIComponent(state.editingId), { method:"PUT", body:body })
