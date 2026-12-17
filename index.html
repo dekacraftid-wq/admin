@@ -114,6 +114,8 @@ button{cursor:pointer}
 .btn-small.ghost{background:var(--white);color:var(--navy);border:1.5px solid var(--line)}
 .btn-small.ghost:hover{border-color:var(--orange);color:var(--orange)}
 .btn-small:disabled{opacity:.55;cursor:wait}
+.btn-small.danger{background:#c62828;color:#fff}
+.btn-small.danger:hover{background:#a51f1f}
 
 /* ---------- Tables -> cards ---------- */
 .tbl-wrap{border:1px solid var(--line-soft);border-radius:16px;overflow:hidden}
@@ -965,6 +967,7 @@ function renderProducts(){
       +'<div class="prod-actions">'
       +'<button class="btn-small orange" type="button" data-copy="'+esc(id)+'">Salin link checkout</button>'
       +'<button class="btn-small ghost" type="button" data-edit="'+esc(id)+'">Edit</button>'
+      +(p.active===false?'<button class="btn-small danger" type="button" data-delete="'+esc(id)+'">Hapus</button>':"")
       +"</div></article>";
   }).join("")+"</div>";
   w.innerHTML=html;
@@ -973,6 +976,20 @@ function renderProducts(){
     var id=b.getAttribute("data-edit");
     var p=state.products.filter(function(x){ return (x.productId||x.id)===id; })[0];
     if(p) editProduct(p);
+  }); });
+  w.querySelectorAll("[data-delete]").forEach(function(b){ b.addEventListener("click", function(){
+    var id=b.getAttribute("data-delete");
+    var p=state.products.filter(function(x){ return (x.productId||x.id)===id; })[0];
+    var nama=(p&&p.name)||id;
+    if(!confirm('Hapus produk "'+nama+'" permanen? Produk ini sudah nonaktif dan tidak bisa dikembalikan setelah dihapus.')) return;
+    b.disabled=true; b.textContent="Menghapus…";
+    apiFetch("/admin/products/"+encodeURIComponent(id), { method:"DELETE" }).then(function(){
+      toast('Produk "'+nama+'" sudah dihapus.');
+      loadProducts(); fillManualProducts();
+    }).catch(function(e){
+      b.disabled=false; b.textContent="Hapus";
+      toast("Gagal menghapus produk: "+(e&&e.message?e.message:e));
+    });
   }); });
 }
 function loadProducts(){
