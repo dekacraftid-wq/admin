@@ -127,6 +127,7 @@ tbody tr:last-child td{border-bottom:0}
 .pill.pending{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-line)}
 .pill.paid{background:var(--green-soft);color:var(--green)}
 .pill.manual{background:#E8EEF9;color:var(--navy-2)}
+.pill.expired{background:#FDECEC;color:#B3261E;border:1px solid #F3C2C0}
 .pill.off{background:#EEF1F6;color:var(--navy-soft)}
 .pill.on{background:var(--green-soft);color:var(--green)}
 .tag-prod{display:inline-block;background:var(--orange-soft);color:var(--orange-dark);font-size:.76rem;font-weight:700;padding:3px 9px;border-radius:999px;margin:1px 2px 1px 0}
@@ -399,6 +400,7 @@ tbody tr:last-child td{border-bottom:0}
           <button class="filter-tab" type="button" data-filter="PENDING">Menunggu bayar</button>
           <button class="filter-tab" type="button" data-filter="PAID">Sudah bayar</button>
           <button class="filter-tab" type="button" data-filter="MANUAL_APPROVED">Manual</button>
+          <button class="filter-tab" type="button" data-filter="EXPIRED">Kedaluwarsa</button>
         </div>
         <div id="ordersWrap"></div>
       </div>
@@ -571,6 +573,7 @@ function statusPill(st){
   if(st==="PENDING") return '<span class="pill pending">Menunggu bayar</span>';
   if(st==="PAID") return '<span class="pill paid">Sudah bayar</span>';
   if(st==="MANUAL_APPROVED") return '<span class="pill manual">Manual / di-approve</span>';
+  if(st==="EXPIRED") return '<span class="pill expired">Kedaluwarsa</span>';
   return '<span class="pill off">'+esc(st||"—")+'</span>';
 }
 function productName(id){
