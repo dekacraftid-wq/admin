@@ -520,6 +520,18 @@ tbody tr:last-child td{border-bottom:0}
   </div>
 </div>
 
+<!-- Modal konfirmasi hapus member -->
+<div class="modal-back" id="deleteMemberModal" role="dialog" aria-modal="true" aria-labelledby="deleteMemberTitle">
+  <div class="modal">
+    <h3 id="deleteMemberTitle">Hapus member ini?</h3>
+    <p id="deleteMemberText"></p>
+    <div class="modal-actions">
+      <button class="btn-small ghost" type="button" id="btnDeleteMemberCancel">Batal</button>
+      <button class="btn-small danger" type="button" id="btnDeleteMemberConfirm">Hapus Permanen</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -553,7 +565,7 @@ try { auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch(e){}
 var $ = function(id){ return document.getElementById(id); };
 var veil=$("veil"), loginView=$("loginView"), notAdminView=$("notAdminView"), appView=$("appView");
 
-var state = { superAdmin:false, user:null, members:[], orders:[], products:[], admins:[], orderFilter:"", editingId:null, pendingInvoice:null, verified:false, dashPage:1, memberProduct:"" };
+var state = { superAdmin:false, user:null, members:[], orders:[], products:[], admins:[], orderFilter:"", editingId:null, pendingInvoice:null, pendingDeleteMember:null, verified:false, dashPage:1, memberProduct:"" };
 
 /* ---------- helpers ---------- */
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
@@ -701,13 +713,16 @@ function membersTable(list){
   var rows=list.map(function(m){
     var owned = memberOwned(m);
     var tags = owned.length ? owned.map(function(pid){ return '<span class="tag-prod">'+esc(productName(pid))+'</span>'; }).join("") : '<span class="tag-none">Belum punya produk</span>';
+    var uid=m.uid||m.id||"";
+    var delBtn=uid ? '<button class="btn-small danger" type="button" data-delete-member="'+esc(uid)+'" data-member-name="'+esc(m.name||"(tanpa nama)")+'" data-member-email="'+esc(m.email||"")+'" style="min-height:36px;padding:6px 14px;font-size:.82rem">Hapus</button>' : "";
     return "<tr>"
       +'<td data-label="Member"><div class="cell-main">'+esc(m.name||"(tanpa nama)")+'</div><div class="cell-sub">'+esc(m.email||"")+"</div></td>"
       +'<td data-label="WhatsApp">'+esc(m.wa||m.phone||"—")+"</td>"
       +'<td data-label="Tanggal daftar">'+fmtDate(m.createdAt||m.registeredAt||m.joinedAt)+"</td>"
-      +'<td data-label="Produk dimiliki">'+tags+"</td></tr>";
+      +'<td data-label="Produk dimiliki">'+tags+"</td>"
+      +'<td data-label="Aksi">'+delBtn+"</td></tr>";
   }).join("");
-  return '<div class="tbl-wrap"><table><thead><tr><th>Member</th><th>WhatsApp</th><th>Tanggal daftar</th><th>Produk dimiliki</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
+  return '<div class="tbl-wrap"><table><thead><tr><th>Member</th><th>WhatsApp</th><th>Tanggal daftar</th><th>Produk dimiliki</th><th>Aksi</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
 }
 function renderMembers(){
   fillMemberProductFilter();
@@ -730,6 +745,34 @@ function loadMembers(){
 $("memberSearch").addEventListener("input", renderMembers);
 $("memberProductFilter").addEventListener("change", function(){ state.memberProduct=this.value; renderMembers(); });
 $("btnRefreshMembers").addEventListener("click", loadMembers);
+
+/* Hapus member — modal konfirmasi sendiri (bukan confirm native) */
+function openDeleteMember(uid, name, email){
+  state.pendingDeleteMember={ uid:uid, name:name, email:email };
+  $("deleteMemberText").textContent="Member "+name+(email?" ("+email+")":"")+" akan dihapus permanen. Akunnya hilang dan akses ke semua produk yang dia miliki ikut hilang. Tindakan ini tidak bisa dibatalkan.";
+  $("deleteMemberModal").classList.add("show");
+}
+function closeDeleteMember(){ state.pendingDeleteMember=null; $("deleteMemberModal").classList.remove("show"); }
+$("membersWrap").addEventListener("click", function(e){
+  var btn=e.target.closest ? e.target.closest("[data-delete-member]") : null;
+  if(!btn) return;
+  openDeleteMember(btn.getAttribute("data-delete-member"), btn.getAttribute("data-member-name"), btn.getAttribute("data-member-email"));
+});
+$("btnDeleteMemberCancel").addEventListener("click", closeDeleteMember);
+$("deleteMemberModal").addEventListener("click", function(e){ if(e.target===$("deleteMemberModal")) closeDeleteMember(); });
+$("btnDeleteMemberConfirm").addEventListener("click", function(){
+  var target=state.pendingDeleteMember;
+  if(!target) return;
+  var btn=this;
+  btn.disabled=true; btn.textContent="Menghapus…";
+  apiFetch("/admin/members/"+encodeURIComponent(target.uid), { method:"DELETE" }).then(function(r){
+    closeDeleteMember();
+    toast("Member "+target.name+" sudah dihapus."+(r && r.authDeleted===false ? " Akun loginnya belum terhapus, tapi datanya sudah hilang dari daftar." : ""));
+    loadMembers();
+  }).catch(function(e){
+    toast(e.status===403 ? "Member ini tidak bisa dihapus (akun admin / akun sendiri)." : "Gagal menghapus member: "+e.message);
+  }).then(function(){ btn.disabled=false; btn.textContent="Hapus Permanen"; });
+});
 
 
 function normalizeWa(wa){
