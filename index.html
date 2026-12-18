@@ -348,10 +348,10 @@ tbody tr:last-child td{border-bottom:0}
       </div>
       <div class="card">
         <div class="card-head">
-          <div><h2>Order terbaru</h2><p class="sub" style="margin-bottom:0">5 pembayaran terakhir, semua status.</p></div>
+          <div><h2>Order terbaru</h2><p class="sub" style="margin-bottom:0">20 pembayaran terakhir, semua status. Geser ke bawah buat lihat lainnya.</p></div>
           <button class="btn-small ghost" type="button" id="btnRefreshDash">Muat ulang</button>
         </div>
-        <div id="dashOrders" style="margin-top:18px"></div>
+        <div id="dashOrders" style="margin-top:18px;max-height:520px;overflow-y:auto"></div>
       </div>
       <div class="card">
         <h2>Jalan pintas</h2>
@@ -647,7 +647,7 @@ function renderDashStats(){
   var rev = state.orders.filter(function(o){ return o.status==="PAID"||o.status==="MANUAL_APPROVED"; }).reduce(function(s,o){ return s+(Number(o.amount)||0); },0);
   $("statRevenue").textContent = fmtRp(rev);
   $("statProducts").textContent = state.products.filter(function(p){ return p.active!==false; }).length;
-  var recent = state.orders.slice(0,5);
+  var recent = state.orders.slice(0,20);
   var w=$("dashOrders");
   if(!recent.length){ w.innerHTML='<div class="empty">Belum ada order masuk.</div>'; return; }
   w.innerHTML = ordersTable(recent, false);
@@ -705,10 +705,14 @@ function normalizeWa(wa){
   return d;
 }
 function followUpWaBtn(o){
-  if(o.status!=="PENDING" && o.status!=="EXPIRED") return "";
+  if(o.status!=="PENDING" && o.status!=="EXPIRED" && o.status!=="PAID" && o.status!=="MANUAL_APPROVED") return "";
   var num=normalizeWa(o.wa||o.phone);
   if(!num) return "";
   var sapa=o.name ? "Halo Kak "+o.name+"," : "Halo Kak,";
+  if(o.status==="PAID" || o.status==="MANUAL_APPROVED"){
+    var pesanTerimaKasih=sapa+" terima kasih sudah bergabung di Ruang Mentor. Aksesnya sudah aktif, silakan login ke member area https://member.ruangmentor.id dan buka menu Produk Saya. Kalau ada kendala, balas pesan ini saja ya. Semoga bermanfaat. \u2014 Ruang Mentor";
+    return ' <a class="btn-small" href="https://wa.me/'+num+'?text='+encodeURIComponent(pesanTerimaKasih)+'" target="_blank" rel="noopener" style="margin-left:8px;background:#25D366;color:#fff;border:1px solid #1DA851;text-decoration:none;display:inline-block">Terima Kasih via WA</a>';
+  }
   var produk=productName(o.productId);
   var link="https://checkout.ruangmentor.id/?produk="+encodeURIComponent(o.productId||"");
   var pesan;
