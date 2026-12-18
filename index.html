@@ -209,10 +209,13 @@ tbody tr:last-child td{border-bottom:0}
   .sidebar{width:100%;flex:none;height:auto;position:sticky;top:0;z-index:40;padding:12px 16px;border-right:0;border-bottom:1px solid var(--line-soft)}
   .brand{padding:0;display:flex;align-items:center;gap:10px}
   .brand-tag{display:none}
-  .nav{flex-direction:row;gap:6px;margin-top:11px;overflow-x:auto;padding-bottom:2px}
-  .nav-btn{justify-content:center;padding:9px 10px;font-size:.84rem;gap:7px;flex:1 0 auto;min-height:44px;white-space:nowrap}
-  .nav-btn svg{width:18px;height:18px}
-  .nav-btn .count{margin-left:2px}
+  .nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:11px}
+  .nav-btn{justify-content:center;padding:9px 4px;font-size:.82rem;gap:5px;width:auto;min-width:0;min-height:44px;white-space:nowrap}
+  .nav-btn svg{width:16px;height:16px}
+  .nav-btn .count{margin-left:2px;min-width:18px;height:18px;font-size:.66rem;padding:0 4px}
+  .stats{gap:10px}
+  .stat{padding:16px 14px}
+  .stat .s-num{font-size:1.25rem;white-space:nowrap;word-break:normal}
   .side-foot{display:flex;align-items:center;gap:10px;border-top:0;padding-top:11px;margin-top:0}
   .user-chip{padding:0;flex:1;min-width:0}
   .avatar{width:34px;height:34px;flex-basis:34px;font-size:.88rem}
