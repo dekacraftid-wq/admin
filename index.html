@@ -388,6 +388,7 @@ tbody tr:last-child td{border-bottom:0}
           <div class="form-grid">
             <div class="field"><label for="manualEmail">Email member</label><input type="email" id="manualEmail" placeholder="email@member.com" required /></div>
             <div class="field"><label for="manualProduct">Produk</label><select id="manualProduct" required><option value="">— Pilih produk —</option></select></div>
+            <div class="field"><label for="manualAmount">Nominal dibayar (Rp)</label><input type="number" id="manualAmount" min="1" step="1" placeholder="mis. 69000" /><div class="cell-sub">Sesuai uang yang benar-benar masuk (harga promo). Kosong = harga produk.</div></div>
           </div>
           <button class="btn-primary" type="submit" id="btnManual" style="width:auto;padding-left:28px;padding-right:28px">Aktifkan produk untuk member ini</button>
           <div class="msg" id="manualMsg" role="status"></div>
@@ -701,6 +702,8 @@ function ordersTable(list, withApprove){
     var inv=o.invoice||o.id||"—";
     var approveBtn = (withApprove && o.status==="PENDING")
       ? ' <button class="btn-small orange" type="button" data-approve="'+esc(inv)+'" style="margin-left:8px">Approve</button>' : "";
+    var deleteBtn = (withApprove && o.status==="MANUAL_APPROVED")
+      ? ' <button class="btn-small" type="button" data-delete-order="'+esc(inv)+'" style="margin-left:8px;color:#C0392B;border:1px solid #E6B0AA;background:#FDEDEC">Hapus</button>' : "";
     var by = o.approvedBy ? '<div class="cell-sub">oleh '+esc(o.approvedBy)+"</div>" : "";
     return "<tr>"
       +'<td data-label="Invoice"><div class="cell-main">'+esc(inv)+'</div><div class="cell-sub">'+esc(o.email||"")+"</div></td>"
@@ -708,7 +711,7 @@ function ordersTable(list, withApprove){
       +'<td data-label="Nominal"><strong>'+fmtRp(o.amount)+"</strong></td>"
       +'<td data-label="Metode">'+esc(o.method||(o.source==="manual"?"Manual":"—"))+"</td>"
       +'<td data-label="Tanggal">'+fmtDate(o.createdAt)+"</td>"
-      +'<td data-label="Status">'+statusPill(o.status)+by+approveBtn+"</td></tr>";
+      +'<td data-label="Status">'+statusPill(o.status)+by+approveBtn+deleteBtn+"</td></tr>";
   }).join("");
   var html='<div class="tbl-wrap"><table><thead><tr><th>Invoice</th><th>Produk</th><th>Nominal</th><th>Metode</th><th>Tanggal</th><th>Status</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
   return html;
@@ -717,6 +720,21 @@ function renderOrders(){
   $("ordersWrap").innerHTML=ordersTable(state.orders, true);
   $("ordersWrap").querySelectorAll("[data-approve]").forEach(function(btn){
     btn.addEventListener("click", function(){ openApprove(btn.getAttribute("data-approve")); });
+  });
+  $("ordersWrap").querySelectorAll("[data-delete-order]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var inv=btn.getAttribute("data-delete-order");
+      if(!confirm("Hapus order manual "+inv+"? Catatan ordernya hilang dari daftar dan total pemasukan, akses member tidak dicabut.")) return;
+      btn.disabled=true;
+      apiFetch("/admin/payments/"+encodeURIComponent(inv), { method:"DELETE" }).then(function(){
+        toast("Order manual "+inv+" sudah dihapus.");
+        loadOrders(); loadDashboard();
+      }).catch(function(e){
+        btn.disabled=false;
+        if(e.status===403){ goNotAdmin(); return; }
+        toast("Gagal menghapus order: "+e.message);
+      });
+    });
   });
 }
 function loadOrders(){
@@ -776,14 +794,22 @@ function fillManualProducts(){
   }
   sel.innerHTML=opts; if(cur) sel.value=cur;
 }
+$("manualProduct").addEventListener("change", function(){
+  var pid=$("manualProduct").value;
+  var p=state.products.filter(function(x){ return (x.productId||x.id)===pid; })[0];
+  if(p && p.priceIdr) $("manualAmount").value=p.priceIdr;
+});
 $("manualForm").addEventListener("submit", function(e){
   e.preventDefault();
   var email=$("manualEmail").value.trim(), pid=$("manualProduct").value;
+  var amtRaw=$("manualAmount").value.trim();
+  var amt=amtRaw===""?null:Number(amtRaw);
   if(!email || !pid){ showMsg("manualMsg", false, "Isi email member dan pilih produknya dulu."); return; }
+  if(amt!==null && (!isFinite(amt) || amt<=0 || Math.floor(amt)!==amt)){ showMsg("manualMsg", false, "Nominal dibayar harus angka bulat lebih dari 0, atau kosongkan."); return; }
   var btn=$("btnManual"); btn.disabled=true; btn.textContent="Memproses…";
-  apiFetch("/admin/manual-order", { method:"POST", body:{ email:email, productId:pid } }).then(function(){
+  apiFetch("/admin/manual-order", { method:"POST", body:(amt!==null?{ email:email, productId:pid, amount:amt }:{ email:email, productId:pid }) }).then(function(){
     showMsg("manualMsg", true, "Berhasil. "+productName(pid)+" sudah aktif untuk "+email+".");
-    $("manualEmail").value=""; $("manualProduct").value="";
+    $("manualEmail").value=""; $("manualProduct").value=""; $("manualAmount").value="";
     btn.disabled=false; btn.textContent="Aktifkan produk untuk member ini";
     loadOrders(); loadMembersSilent();
   }).catch(function(err){
