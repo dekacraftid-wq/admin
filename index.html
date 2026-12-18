@@ -348,10 +348,15 @@ tbody tr:last-child td{border-bottom:0}
       </div>
       <div class="card">
         <div class="card-head">
-          <div><h2>Order terbaru</h2><p class="sub" style="margin-bottom:0">20 pembayaran terakhir, semua status. Geser ke bawah buat lihat lainnya.</p></div>
+          <div><h2>Order terbaru</h2><p class="sub" style="margin-bottom:0">20 pembayaran per halaman, semua status. Geser ke bawah di dalam kotak, pakai panah buat halaman berikutnya.</p></div>
           <button class="btn-small ghost" type="button" id="btnRefreshDash">Muat ulang</button>
         </div>
         <div id="dashOrders" style="margin-top:18px;max-height:520px;overflow-y:auto"></div>
+        <div id="dashPager" style="display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px">
+          <button class="btn-small ghost" type="button" id="dashPrev" aria-label="Halaman sebelumnya" style="min-width:52px;font-size:1rem">◀</button>
+          <span id="dashPageInfo" style="font-weight:700;color:var(--navy-soft);font-size:.92rem;min-width:130px;text-align:center">Halaman 1 dari 1</span>
+          <button class="btn-small ghost" type="button" id="dashNext" aria-label="Halaman selanjutnya" style="min-width:52px;font-size:1rem">▶</button>
+        </div>
       </div>
       <div class="card">
         <h2>Jalan pintas</h2>
@@ -372,6 +377,8 @@ tbody tr:last-child td{border-bottom:0}
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7A8499" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="search" id="memberSearch" placeholder="Cari nama atau email member…" aria-label="Cari member" />
         </div>
+        <select id="memberProductFilter" aria-label="Saring member per produk" style="padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;font-size:.95rem;color:var(--navy);background:var(--white);min-height:48px;font-weight:600"><option value="">Semua produk</option></select>
+        <span id="memberCount" style="font-weight:700;color:var(--navy-soft);font-size:.92rem"></span>
         <button class="btn-small ghost" type="button" id="btnRefreshMembers">Muat ulang</button>
       </div>
       <div id="membersWrap"></div>
@@ -546,7 +553,7 @@ try { auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch(e){}
 var $ = function(id){ return document.getElementById(id); };
 var veil=$("veil"), loginView=$("loginView"), notAdminView=$("notAdminView"), appView=$("appView");
 
-var state = { superAdmin:false, user:null, members:[], orders:[], products:[], admins:[], orderFilter:"", editingId:null, pendingInvoice:null, verified:false };
+var state = { superAdmin:false, user:null, members:[], orders:[], products:[], admins:[], orderFilter:"", editingId:null, pendingInvoice:null, verified:false, dashPage:1, memberProduct:"" };
 
 /* ---------- helpers ---------- */
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
@@ -647,12 +654,24 @@ function renderDashStats(){
   var rev = state.orders.filter(function(o){ return o.status==="PAID"||o.status==="MANUAL_APPROVED"; }).reduce(function(s,o){ return s+(Number(o.amount)||0); },0);
   $("statRevenue").textContent = fmtRp(rev);
   $("statProducts").textContent = state.products.filter(function(p){ return p.active!==false; }).length;
-  var recent = state.orders.slice(0,20);
+  var perPage=20;
+  var totalPages=Math.max(1, Math.ceil(state.orders.length/perPage));
+  if(state.dashPage>totalPages) state.dashPage=totalPages;
+  if(state.dashPage<1) state.dashPage=1;
+  var start=(state.dashPage-1)*perPage;
+  var recent = state.orders.slice(start, start+perPage);
+  $("dashPageInfo").textContent="Halaman "+state.dashPage+" dari "+totalPages;
+  var prevBtn=$("dashPrev"), nextBtn=$("dashNext");
+  prevBtn.disabled = state.dashPage<=1;
+  nextBtn.disabled = state.dashPage>=totalPages;
+  prevBtn.style.cursor = prevBtn.disabled ? "default" : "pointer";
+  nextBtn.style.cursor = nextBtn.disabled ? "default" : "pointer";
   var w=$("dashOrders");
   if(!recent.length){ w.innerHTML='<div class="empty">Belum ada order masuk.</div>'; return; }
   w.innerHTML = ordersTable(recent, false);
 }
 function loadDashboard(){
+  state.dashPage=1;
   Promise.all([
     apiFetch("/admin/members").then(function(r){ state.members=asArray(r,["members","data","items"]); }).catch(function(e){ if(e.status===403) throw e; }),
     apiFetch("/admin/orders").then(function(r){ state.orders=asArray(r,["orders","data","items"]); }).catch(function(e){ if(e.status===403) throw e; }),
@@ -665,10 +684,22 @@ function loadDashboard(){
 }
 
 /* ---------- Members ---------- */
+function memberOwned(m){ return m.ownedClasses || m.owned || m.products || []; }
+function countMembersOf(pid){ return state.members.filter(function(m){ return memberOwned(m).indexOf(pid)>-1; }).length; }
+function fillMemberProductFilter(){
+  var sel=$("memberProductFilter");
+  var cur=state.memberProduct||"";
+  sel.innerHTML='<option value="">Semua produk</option>'+state.products.map(function(p){
+    var id=p.productId||p.id;
+    return '<option value="'+esc(id)+'">'+esc(p.name||id)+' ('+countMembersOf(id)+' member)</option>';
+  }).join("");
+  sel.value=cur;
+  if(sel.value!==cur){ state.memberProduct=""; sel.value=""; }
+}
 function membersTable(list){
   if(!list.length) return '<div class="tbl-wrap"><div class="empty">Belum ada member yang cocok.</div></div>';
   var rows=list.map(function(m){
-    var owned = m.ownedClasses || m.owned || m.products || [];
+    var owned = memberOwned(m);
     var tags = owned.length ? owned.map(function(pid){ return '<span class="tag-prod">'+esc(productName(pid))+'</span>'; }).join("") : '<span class="tag-none">Belum punya produk</span>';
     return "<tr>"
       +'<td data-label="Member"><div class="cell-main">'+esc(m.name||"(tanpa nama)")+'</div><div class="cell-sub">'+esc(m.email||"")+"</div></td>"
@@ -679,20 +710,25 @@ function membersTable(list){
   return '<div class="tbl-wrap"><table><thead><tr><th>Member</th><th>WhatsApp</th><th>Tanggal daftar</th><th>Produk dimiliki</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
 }
 function renderMembers(){
+  fillMemberProductFilter();
   var q=($("memberSearch").value||"").toLowerCase().trim();
   var list=state.members.filter(function(m){
+    if(state.memberProduct && memberOwned(m).indexOf(state.memberProduct)<0) return false;
     if(!q) return true;
     return (m.name||"").toLowerCase().indexOf(q)>-1 || (m.email||"").toLowerCase().indexOf(q)>-1;
   });
+  $("memberCount").textContent=list.length+" member";
   $("membersWrap").innerHTML=membersTable(list);
 }
 function loadMembers(){
   $("membersWrap").innerHTML='<div class="empty">Memuat daftar member…</div>';
-  apiFetch("/admin/members").then(function(r){
-    state.members=asArray(r,["members","data","items"]); renderMembers();
-  }).catch(function(e){ if(e.status===403){ goNotAdmin(); return; } errBox("membersWrap", loadMembers); });
+  var jobs=[apiFetch("/admin/members").then(function(r){ state.members=asArray(r,["members","data","items"]); })];
+  if(!state.products.length) jobs.push(apiFetch("/admin/products").then(function(r){ state.products=asArray(r,["products","data","items"]); }).catch(function(){}));
+  Promise.all(jobs).then(renderMembers)
+  .catch(function(e){ if(e.status===403){ goNotAdmin(); return; } errBox("membersWrap", loadMembers); });
 }
 $("memberSearch").addEventListener("input", renderMembers);
+$("memberProductFilter").addEventListener("change", function(){ state.memberProduct=this.value; renderMembers(); });
 $("btnRefreshMembers").addEventListener("click", loadMembers);
 
 
@@ -788,6 +824,8 @@ document.querySelectorAll("[data-filter]").forEach(function(tab){
 });
 $("btnRefreshOrders").addEventListener("click", loadOrders);
 $("btnRefreshDash").addEventListener("click", loadDashboard);
+$("dashPrev").addEventListener("click", function(){ if(state.dashPage>1){ state.dashPage--; renderDashStats(); $("dashOrders").scrollTop=0; } });
+$("dashNext").addEventListener("click", function(){ state.dashPage++; renderDashStats(); $("dashOrders").scrollTop=0; });
 
 /* Approve modal */
 function openApprove(inv){
@@ -1018,6 +1056,7 @@ function renderProducts(){
       +'<div class="prod-top"><div><h3>'+esc(p.name||id)+'</h3><div class="prod-id">ID: '+esc(id)+'</div></div>'
       +(p.active===false?'<span class="pill off">Nonaktif</span>':'<span class="pill on">Aktif</span>')+"</div>"
       +'<div class="prod-price">'+fmtRp(p.priceIdr)+"</div>"
+      +'<div style="margin:8px 0 4px"><button class="btn-small ghost" type="button" data-members="'+esc(id)+'" style="min-height:40px;padding:8px 14px">'+countMembersOf(id)+' member — lihat daftarnya</button></div>'
       +linksHtml
       +'<div class="checkout-box">Link checkout:<br>'+esc(link)+"</div>"
       +'<div class="prod-actions">'
@@ -1028,6 +1067,7 @@ function renderProducts(){
   }).join("")+"</div>";
   w.innerHTML=html;
   w.querySelectorAll("[data-copy]").forEach(function(b){ b.addEventListener("click", function(){ copyText(CHECKOUT_BASE+encodeURIComponent(b.getAttribute("data-copy")), b); }); });
+  w.querySelectorAll("[data-members]").forEach(function(b){ b.addEventListener("click", function(){ state.memberProduct=b.getAttribute("data-members"); switchSection("members"); }); });
   w.querySelectorAll("[data-edit]").forEach(function(b){ b.addEventListener("click", function(){
     var id=b.getAttribute("data-edit");
     var p=state.products.filter(function(x){ return (x.productId||x.id)===id; })[0];
@@ -1052,6 +1092,9 @@ function loadProducts(){
   $("productsWrap").innerHTML='<div class="empty">Memuat daftar produk…</div>';
   apiFetch("/admin/products").then(function(r){
     state.products=asArray(r,["products","data","items"]); renderProducts();
+    apiFetch("/admin/members").then(function(r2){
+      state.members=asArray(r2,["members","data","items"]); renderProducts();
+    }).catch(function(){});
   }).catch(function(e){ if(e.status===403){ goNotAdmin(); return; } errBox("productsWrap", loadProducts); });
 }
 $("btnRefreshProducts").addEventListener("click", loadProducts);
