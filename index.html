@@ -695,6 +695,31 @@ function loadMembers(){
 $("memberSearch").addEventListener("input", renderMembers);
 $("btnRefreshMembers").addEventListener("click", loadMembers);
 
+
+function normalizeWa(wa){
+  var d=String(wa||"").replace(/\D/g,"");
+  if(!d) return "";
+  if(d.indexOf("62")===0) return d;
+  if(d.indexOf("0")===0) return "62"+d.slice(1);
+  if(d.indexOf("8")===0) return "62"+d;
+  return d;
+}
+function followUpWaBtn(o){
+  if(o.status!=="PENDING" && o.status!=="EXPIRED") return "";
+  var num=normalizeWa(o.wa||o.phone);
+  if(!num) return "";
+  var sapa=o.name ? "Halo Kak "+o.name+"," : "Halo Kak,";
+  var produk=productName(o.productId);
+  var link="https://checkout.ruangmentor.id/?produk="+encodeURIComponent(o.productId||"");
+  var pesan;
+  if(o.status==="EXPIRED"){
+    pesan=sapa+"\n\nOrder "+produk+" sebesar "+fmtRp(o.amount)+" sebelumnya sudah kedaluwarsa karena melewati batas bayar 60 menit.\n\nKalau masih mau lanjut, bisa order ulang lewat link ini:\n"+link+"\n\nAda kendala waktu pembayaran kemarin? Balas pesan ini saja, nanti dibantu. Terima kasih.\n\nRuang Mentor";
+  } else {
+    pesan=sapa+"\n\nPembayaran "+produk+" sebesar "+fmtRp(o.amount)+" belum selesai. Ada kendala waktu pembayaran?\n\nLink checkout-nya di sini:\n"+link+"\n\nBatas bayarnya 60 menit sejak order dibuat, jadi selesaikan sebelum kedaluwarsa ya. Terima kasih.\n\nRuang Mentor";
+  }
+  return ' <a class="btn-small" href="https://wa.me/'+num+'?text='+encodeURIComponent(pesan)+'" target="_blank" rel="noopener" style="margin-left:8px;background:#25D366;color:#fff;border:1px solid #1DA851;text-decoration:none;display:inline-block">Follow up WA</a>';
+}
+
 /* ---------- Orders ---------- */
 function ordersTable(list, withApprove){
   if(!list.length) return '<div class="tbl-wrap"><div class="empty">Belum ada order pada filter ini.</div></div>';
@@ -705,13 +730,14 @@ function ordersTable(list, withApprove){
     var deleteBtn = (withApprove && o.status==="MANUAL_APPROVED")
       ? ' <button class="btn-small" type="button" data-delete-order="'+esc(inv)+'" style="margin-left:8px;color:#C0392B;border:1px solid #E6B0AA;background:#FDEDEC">Hapus</button>' : "";
     var by = o.approvedBy ? '<div class="cell-sub">oleh '+esc(o.approvedBy)+"</div>" : "";
+    var waLine = (o.wa||o.phone) ? '<div class="cell-sub">'+esc(o.wa||o.phone)+"</div>" : "";
     return "<tr>"
-      +'<td data-label="Invoice"><div class="cell-main">'+esc(inv)+'</div><div class="cell-sub">'+esc(o.email||"")+"</div></td>"
+      +'<td data-label="Invoice"><div class="cell-main">'+esc(inv)+'</div><div class="cell-sub">'+esc(o.email||"")+"</div>"+waLine+"</td>"
       +'<td data-label="Produk">'+esc(productName(o.productId))+"</td>"
       +'<td data-label="Nominal"><strong>'+fmtRp(o.amount)+"</strong></td>"
       +'<td data-label="Metode">'+esc(o.method||(o.source==="manual"?"Manual":"—"))+"</td>"
       +'<td data-label="Tanggal">'+fmtDate(o.createdAt)+"</td>"
-      +'<td data-label="Status">'+statusPill(o.status)+by+approveBtn+deleteBtn+"</td></tr>";
+      +'<td data-label="Status">'+statusPill(o.status)+by+approveBtn+followUpWaBtn(o)+deleteBtn+"</td></tr>";
   }).join("");
   var html='<div class="tbl-wrap"><table><thead><tr><th>Invoice</th><th>Produk</th><th>Nominal</th><th>Metode</th><th>Tanggal</th><th>Status</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
   return html;
