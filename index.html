@@ -800,7 +800,8 @@ function followUpWaBtn(o){
   var sapa=o.name ? "Halo Kak "+o.name+"," : "Halo Kak,";
   if(o.status==="PAID" || o.status==="MANUAL_APPROVED"){
     var pesanTerimaKasih=sapa+" terima kasih sudah bergabung di Ruang Mentor. Aksesnya sudah aktif, silakan login ke member area https://member.ruangmentor.id dan buka menu Produk Saya. Kalau ada kendala, balas pesan ini saja ya. Semoga bermanfaat. \u2014 Ruang Mentor";
-    return ' <a class="btn-small" href="https://wa.me/'+num+'?text='+encodeURIComponent(pesanTerimaKasih)+'" target="_blank" rel="noopener" style="margin-left:8px;background:#25D366;color:#fff;border:1px solid #1DA851;text-decoration:none;display:inline-block">Terima Kasih via WA</a>';
+    var markedT=o.waThanksAt;
+    return ' <a class="btn-small" data-wa-mark="thanks" data-inv="'+esc(o.invoice||"")+'" href="https://wa.me/'+num+'?text='+encodeURIComponent(pesanTerimaKasih)+'" target="_blank" rel="noopener" style="margin-left:8px;text-decoration:none;display:inline-block;'+(markedT?"background:#E8E8E8;color:#555;border:1px solid #CCC":"background:#25D366;color:#fff;border:1px solid #1DA851")+'">'+(markedT?"\u2713 Sudah dikirim terima kasih":"Terima Kasih via WA")+'</a>'+(markedT?'<div class="cell-sub">'+fmtDate(markedT)+"</div>":"");
   }
   var produk=productName(o.productId);
   var link="https://checkout.ruangmentor.id/?produk="+encodeURIComponent(o.productId||"");
@@ -810,8 +811,20 @@ function followUpWaBtn(o){
   } else {
     pesan=sapa+"\n\nPembayaran "+produk+" sebesar "+fmtRp(o.amount)+" belum selesai. Ada kendala waktu pembayaran?\n\nLink checkout-nya di sini:\n"+link+"\n\nBatas bayarnya 60 menit sejak order dibuat, jadi selesaikan sebelum kedaluwarsa ya. Terima kasih.\n\nRuang Mentor";
   }
-  return ' <a class="btn-small" href="https://wa.me/'+num+'?text='+encodeURIComponent(pesan)+'" target="_blank" rel="noopener" style="margin-left:8px;background:#25D366;color:#fff;border:1px solid #1DA851;text-decoration:none;display:inline-block">Follow up WA</a>';
+  var markedF=o.waFollowUpAt;
+  return ' <a class="btn-small" data-wa-mark="followup" data-inv="'+esc(o.invoice||"")+'" href="https://wa.me/'+num+'?text='+encodeURIComponent(pesan)+'" target="_blank" rel="noopener" style="margin-left:8px;text-decoration:none;display:inline-block;'+(markedF?"background:#E8E8E8;color:#555;border:1px solid #CCC":"background:#25D366;color:#fff;border:1px solid #1DA851")+'">'+(markedF?"\u2713 Sudah di-follow up":"Follow up WA")+'</a>'+(markedF?'<div class="cell-sub">'+fmtDate(markedF)+"</div>":"");
 }
+
+
+document.addEventListener("click", function(e){
+  var a=e.target.closest("[data-wa-mark]"); if(!a) return;
+  var inv=a.getAttribute("data-inv"), type=a.getAttribute("data-wa-mark");
+  if(!inv) return;
+  apiFetch("/admin/wa-mark", { method:"POST", body:{ invoice:inv, type:type } }).then(function(){
+    state.orders.forEach(function(o){ if(o.invoice===inv){ if(type==="thanks") o.waThanksAt=new Date().toISOString(); else o.waFollowUpAt=new Date().toISOString(); } });
+    renderOrders(); renderDashStats();
+  }).catch(function(){});
+});
 
 /* ---------- Orders ---------- */
 function ordersTable(list, withApprove){
