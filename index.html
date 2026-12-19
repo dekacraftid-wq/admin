@@ -535,6 +535,8 @@ tbody tr:last-child td{border-bottom:0}
   </div>
 </div>
 
+<div class="modal-back" id="askModal" role="dialog" aria-modal="true"><div class="modal"><h3>Yakin?</h3><p id="askText"></p><div class="modal-actions"><button class="btn-small ghost" type="button" id="btnAskCancel">Batal</button><button class="btn-small danger" type="button" id="btnAskConfirm">Ya, lanjutkan</button></div></div></div>
+
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -749,6 +751,11 @@ $("memberSearch").addEventListener("input", renderMembers);
 $("memberProductFilter").addEventListener("change", function(){ state.memberProduct=this.value; renderMembers(); });
 $("btnRefreshMembers").addEventListener("click", loadMembers);
 
+var askCb=null;
+function askConfirm(msg,cb){ $("askText").textContent=msg; askCb=cb; $("askModal").classList.add("show"); }
+$("btnAskCancel").addEventListener("click",function(){ askCb=null; $("askModal").classList.remove("show"); });
+$("btnAskConfirm").addEventListener("click",function(){ $("askModal").classList.remove("show"); var cb=askCb; askCb=null; if(cb) cb(); });
+$("askModal").addEventListener("click",function(e){ if(e.target===$("askModal")){ askCb=null; $("askModal").classList.remove("show"); } });
 /* Hapus member — modal konfirmasi sendiri (bukan confirm native) */
 function openDeleteMember(uid, name, email){
   state.pendingDeleteMember={ uid:uid, name:name, email:email };
@@ -836,7 +843,7 @@ function renderOrders(){
   $("ordersWrap").querySelectorAll("[data-delete-order]").forEach(function(btn){
     btn.addEventListener("click", function(){
       var inv=btn.getAttribute("data-delete-order");
-      if(!confirm("Hapus order manual "+inv+"? Catatan ordernya hilang dari daftar dan total pemasukan, akses member tidak dicabut.")) return;
+      askConfirm("Hapus order manual "+inv+"? Catatan ordernya hilang dari daftar dan total pemasukan, akses member tidak dicabut.", function(){
       btn.disabled=true;
       apiFetch("/admin/payments/"+encodeURIComponent(inv), { method:"DELETE" }).then(function(){
         toast("Order manual "+inv+" sudah dihapus.");
@@ -845,6 +852,7 @@ function renderOrders(){
         btn.disabled=false;
         if(e.status===403){ goNotAdmin(); return; }
         toast("Gagal menghapus order: "+e.message);
+      });
       });
     });
   });
@@ -1123,7 +1131,7 @@ function renderProducts(){
     var id=b.getAttribute("data-delete");
     var p=state.products.filter(function(x){ return (x.productId||x.id)===id; })[0];
     var nama=(p&&p.name)||id;
-    if(!confirm('Hapus produk "'+nama+'" permanen? Produk ini sudah nonaktif dan tidak bisa dikembalikan setelah dihapus.')) return;
+    askConfirm('Hapus produk "'+nama+'" permanen? Produk ini sudah nonaktif dan tidak bisa dikembalikan setelah dihapus.', function(){
     b.disabled=true; b.textContent="Menghapus…";
     apiFetch("/admin/products/"+encodeURIComponent(id), { method:"DELETE" }).then(function(){
       toast('Produk "'+nama+'" sudah dihapus.');
@@ -1131,6 +1139,7 @@ function renderProducts(){
     }).catch(function(e){
       b.disabled=false; b.textContent="Hapus";
       toast("Gagal menghapus produk: "+(e&&e.message?e.message:e));
+    });
     });
   }); });
 }
@@ -1226,10 +1235,11 @@ $("couponsWrap").addEventListener("click", function(e){
   }
   if(del){
     var code=del.getAttribute("data-del-code")||del.getAttribute("data-del-coupon"); var delId=del.getAttribute("data-del-coupon");
-    if(!confirm("Hapus kupon "+code+"? Kode ini tidak bisa dipakai lagi.")) return;
+    askConfirm("Hapus kupon "+code+"? Kode ini tidak bisa dipakai lagi.", function(){
     apiFetch("/admin/coupons/"+encodeURIComponent(delId), { method:"DELETE" }).then(function(){
       showMsg("couponMsg", true, "Kupon "+code+" dihapus."); loadCoupons();
     }).catch(function(err){ showMsg("couponMsg", false, "Gagal menghapus kupon: "+err.message); });
+    });
   }
 });
 
@@ -1256,7 +1266,7 @@ $("adminsWrap").addEventListener("click", function(e){
   var btn=e.target.closest("[data-remove-admin]"); if(!btn) return;
   var uid=btn.getAttribute("data-remove-admin"), email=btn.getAttribute("data-admin-email");
   if(!uid) return;
-  if(!confirm("Cabut akses admin "+(email||"ini")+"? Dia tetap jadi member biasa.")) return;
+  askConfirm("Cabut akses admin "+(email||"ini")+"? Dia tetap jadi member biasa.", function(){
   btn.disabled=true; btn.textContent="Mencabut…";
   apiFetch("/admin/admins/"+encodeURIComponent(uid), { method:"DELETE" }).then(function(){
     showMsg("adminMsg", true, (email||"Admin")+" sudah dicabut dari admin.");
@@ -1264,6 +1274,7 @@ $("adminsWrap").addEventListener("click", function(e){
   }).catch(function(err){
     btn.disabled=false; btn.textContent="Cabut admin";
     showMsg("adminMsg", false, "Gagal mencabut admin: "+err.message);
+  });
   });
 });
 $("btnRefreshAdmins").addEventListener("click", loadAdmins);
