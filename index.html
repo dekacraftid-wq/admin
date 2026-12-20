@@ -669,8 +669,8 @@ function loadAffiliates(){
     wrap.innerHTML=list.map(function(a){
       var sales=(a.sales||[]).map(function(x){
         var btn=x.commissionPaidAt
-          ? '<span class="pill paid">Sudah dibayar</span>'
-          : '<button class="btn-small" type="button" data-aff-pay="'+esc(x.invoice)+'">Tandai Sudah Dibayar</button>';
+          ? '<span class="pill paid">Sudah dibayar</span>'+(x.commissionProof?' <a href="'+x.commissionProof+'" target="_blank" rel="noopener">Lihat bukti</a>':'')
+          : '<label style="font-size:.85rem">Bukti bayar <input type="file" accept="image/*" data-aff-proof="'+esc(x.invoice)+'"></label><button class="btn-small" type="button" data-aff-pay="'+esc(x.invoice)+'">Tandai Sudah Dibayar</button>';
         return '<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #eee;flex-wrap:wrap;align-items:center">'
           +'<span>'+esc(x.productId)+' · '+fmtRp(x.amount)+'<br><small>'+esc(x.invoice)+' · '+esc(x.buyerEmail||"")+'</small></span>'
           +'<span style="display:flex;gap:10px;align-items:center"><b>'+fmtRp(x.commission)+'</b>'+btn+'</span></div>';
@@ -684,7 +684,17 @@ function loadAffiliates(){
     wrap.querySelectorAll("[data-aff-pay]").forEach(function(b){
       b.addEventListener("click", function(){
         b.disabled=true;
-        apiFetch("/admin/affiliate-pay",{method:"POST",body:{invoice:b.getAttribute("data-aff-pay")}})
+        var inv=b.getAttribute("data-aff-pay");
+        var fileInput=document.querySelector('[data-aff-proof="'+inv+'"]');
+        var proofPromise=Promise.resolve("");
+        if(fileInput && fileInput.files && fileInput.files[0]){
+          proofPromise=new Promise(function(resolve){
+            var img=new Image(); var url=URL.createObjectURL(fileInput.files[0]);
+            img.onload=function(){ var c=document.createElement("canvas"); var scale=Math.min(1,900/img.width); c.width=img.width*scale; c.height=img.height*scale; c.getContext("2d").drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url); resolve(c.toDataURL("image/jpeg",0.72)); };
+            img.onerror=function(){ resolve(""); }; img.src=url;
+          });
+        }
+        proofPromise.then(function(proof){ return apiFetch("/admin/affiliate-pay",{method:"POST",body:{invoice:inv,proof:proof}}); })
           .then(function(){ toast("Komisi ditandai sudah dibayar."); loadAffiliates(); })
           .catch(function(e){ b.disabled=false; toast("Gagal menandai: "+e.message); });
       });
