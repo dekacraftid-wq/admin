@@ -94,40 +94,6 @@ button{cursor:pointer}
 .page-head p{margin:0 0 22px;color:var(--muted);font-size:.96rem;line-height:1.6;max-width:640px}
 
 
-/* ---------- Affiliate ---------- */
-function loadAffiliates(){
-  var wrap=$("affiliatesWrap");
-  wrap.innerHTML='<div class="empty">Memuat affiliate…</div>';
-  apiFetch("/admin/affiliates").then(function(data){
-    var list=(data&&data.affiliates)||[];
-    if(!list.length){ wrap.innerHTML='<div class="empty">Belum ada affiliate. Kode affiliate dibuat otomatis saat member pertama kali buka menu Affiliate di member area.</div>'; return; }
-    wrap.innerHTML=list.map(function(a){
-      var sales=(a.sales||[]).map(function(x){
-        var btn=x.commissionPaidAt
-          ? '<span class="pill paid">Sudah dibayar</span>'
-          : '<button class="btn-small" type="button" data-aff-pay="'+esc(x.invoice)+'">Tandai Sudah Dibayar</button>';
-        return '<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #eee;flex-wrap:wrap;align-items:center">'
-          +'<span>'+esc(x.productId)+' · '+fmtRp(x.amount)+'<br><small>'+esc(x.invoice)+' · '+esc(x.buyerEmail||"")+'</small></span>'
-          +'<span style="display:flex;gap:10px;align-items:center"><b>'+fmtRp(x.commission)+'</b>'+btn+'</span></div>';
-      }).join("");
-      var payout=a.payout&&a.payout.number ? esc(a.payout.method)+' '+esc(a.payout.number)+' a.n. '+esc(a.payout.name) : 'Info pencairan belum diisi';
-      return '<div style="border:1px solid #eee;border-radius:14px;padding:16px;margin-bottom:14px">'
-        +'<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+esc(a.name||a.email)+'</b> <span class="pill manual">'+esc(a.code)+'</span><br><small>'+esc(a.email)+(a.wa?' · '+esc(a.wa):'')+'</small><br><small>'+payout+'</small></div>'
-        +'<div style="text-align:right"><small>Klik '+a.clicks+' · Penjualan '+a.salesCount+'</small><br><b>Belum dibayar: '+fmtRp(a.commissionUnpaid)+'</b><br><small>Sudah dibayar: '+fmtRp(a.commissionPaid)+'</small></div></div>'
-        +(sales||'<p class="sub" style="margin:10px 0 0">Belum ada penjualan.</p>')+'</div>';
-    }).join("");
-    wrap.querySelectorAll("[data-aff-pay]").forEach(function(b){
-      b.addEventListener("click", function(){
-        b.disabled=true;
-        apiFetch("/admin/affiliate-pay",{method:"POST",body:{invoice:b.getAttribute("data-aff-pay")}})
-          .then(function(){ toast("Komisi ditandai sudah dibayar."); loadAffiliates(); })
-          .catch(function(e){ b.disabled=false; toast("Gagal menandai: "+e.message); });
-      });
-    });
-  }).catch(function(){ errBox("affiliatesWrap", loadAffiliates); });
-}
-$("btnRefreshAffiliates").addEventListener("click", loadAffiliates);
-
 /* ---------- Dashboard ---------- */
 .greet-card{background:var(--white);border:1px solid var(--line-soft);border-radius:22px;box-shadow:var(--shadow);padding:28px 30px;position:relative;overflow:hidden}
 .greet-card::after{content:"";position:absolute;right:-46px;top:-46px;width:170px;height:170px;border-radius:50%;background:var(--orange-soft)}
@@ -692,6 +658,40 @@ function goNotAdmin(){
   $("notAdminEmail").textContent = state.user ? state.user.email : "—";
   showOnly("notadmin");
 }
+
+/* ---------- Affiliate ---------- */
+function loadAffiliates(){
+  var wrap=$("affiliatesWrap");
+  wrap.innerHTML='<div class="empty">Memuat affiliate…</div>';
+  apiFetch("/admin/affiliates").then(function(data){
+    var list=(data&&data.affiliates)||[];
+    if(!list.length){ wrap.innerHTML='<div class="empty">Belum ada affiliate. Kode affiliate dibuat otomatis saat member pertama kali buka menu Affiliate di member area.</div>'; return; }
+    wrap.innerHTML=list.map(function(a){
+      var sales=(a.sales||[]).map(function(x){
+        var btn=x.commissionPaidAt
+          ? '<span class="pill paid">Sudah dibayar</span>'
+          : '<button class="btn-small" type="button" data-aff-pay="'+esc(x.invoice)+'">Tandai Sudah Dibayar</button>';
+        return '<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #eee;flex-wrap:wrap;align-items:center">'
+          +'<span>'+esc(x.productId)+' · '+fmtRp(x.amount)+'<br><small>'+esc(x.invoice)+' · '+esc(x.buyerEmail||"")+'</small></span>'
+          +'<span style="display:flex;gap:10px;align-items:center"><b>'+fmtRp(x.commission)+'</b>'+btn+'</span></div>';
+      }).join("");
+      var payout=a.payout&&a.payout.number ? esc(a.payout.method)+' '+esc(a.payout.number)+' a.n. '+esc(a.payout.name) : 'Info pencairan belum diisi';
+      return '<div style="border:1px solid #eee;border-radius:14px;padding:16px;margin-bottom:14px">'
+        +'<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+esc(a.name||a.email)+'</b> <span class="pill manual">'+esc(a.code)+'</span><br><small>'+esc(a.email)+(a.wa?' · '+esc(a.wa):'')+'</small><br><small>'+payout+'</small></div>'
+        +'<div style="text-align:right"><small>Klik '+a.clicks+' · Penjualan '+a.salesCount+'</small><br><b>Belum dibayar: '+fmtRp(a.commissionUnpaid)+'</b><br><small>Sudah dibayar: '+fmtRp(a.commissionPaid)+'</small></div></div>'
+        +(sales||'<p class="sub" style="margin:10px 0 0">Belum ada penjualan.</p>')+'</div>';
+    }).join("");
+    wrap.querySelectorAll("[data-aff-pay]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled=true;
+        apiFetch("/admin/affiliate-pay",{method:"POST",body:{invoice:b.getAttribute("data-aff-pay")}})
+          .then(function(){ toast("Komisi ditandai sudah dibayar."); loadAffiliates(); })
+          .catch(function(e){ b.disabled=false; toast("Gagal menandai: "+e.message); });
+      });
+    });
+  }).catch(function(){ errBox("affiliatesWrap", loadAffiliates); });
+}
+$("btnRefreshAffiliates").addEventListener("click", loadAffiliates);
 
 /* ---------- Navigation ---------- */
 var navBtns = document.querySelectorAll("[data-nav]");
