@@ -796,7 +796,6 @@ function normalizeWa(wa){
 function followUpWaBtn(o){
   if(o.status!=="PENDING" && o.status!=="EXPIRED" && o.status!=="PAID" && o.status!=="MANUAL_APPROVED") return "";
   var num=normalizeWa(o.wa||o.phone);
-  if(!num) return "";
   var sapa=o.name ? "Halo Kak "+o.name+"," : "Halo Kak,";
   if(o.status==="PAID" || o.status==="MANUAL_APPROVED"){
     var pesanTerimaKasih=sapa+" terima kasih sudah bergabung di Ruang Mentor. Aksesnya sudah aktif, silakan login ke member area https://member.ruangmentor.id dan buka menu Produk Saya. Kalau ada kendala, balas pesan ini saja ya. Semoga bermanfaat. \u2014 Ruang Mentor";
