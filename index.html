@@ -93,6 +93,41 @@ button{cursor:pointer}
 .page-head h1{margin:0 0 6px;font-size:1.7rem;font-weight:800}
 .page-head p{margin:0 0 22px;color:var(--muted);font-size:.96rem;line-height:1.6;max-width:640px}
 
+
+/* ---------- Affiliate ---------- */
+function loadAffiliates(){
+  var wrap=$("affiliatesWrap");
+  wrap.innerHTML='<div class="empty">Memuat affiliate…</div>';
+  apiFetch("/admin/affiliates").then(function(data){
+    var list=(data&&data.affiliates)||[];
+    if(!list.length){ wrap.innerHTML='<div class="empty">Belum ada affiliate. Kode affiliate dibuat otomatis saat member pertama kali buka menu Affiliate di member area.</div>'; return; }
+    wrap.innerHTML=list.map(function(a){
+      var sales=(a.sales||[]).map(function(x){
+        var btn=x.commissionPaidAt
+          ? '<span class="pill paid">Sudah dibayar</span>'
+          : '<button class="btn-small" type="button" data-aff-pay="'+esc(x.invoice)+'">Tandai Sudah Dibayar</button>';
+        return '<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #eee;flex-wrap:wrap;align-items:center">'
+          +'<span>'+esc(x.productId)+' · '+fmtRp(x.amount)+'<br><small>'+esc(x.invoice)+' · '+esc(x.buyerEmail||"")+'</small></span>'
+          +'<span style="display:flex;gap:10px;align-items:center"><b>'+fmtRp(x.commission)+'</b>'+btn+'</span></div>';
+      }).join("");
+      var payout=a.payout&&a.payout.number ? esc(a.payout.method)+' '+esc(a.payout.number)+' a.n. '+esc(a.payout.name) : 'Info pencairan belum diisi';
+      return '<div style="border:1px solid #eee;border-radius:14px;padding:16px;margin-bottom:14px">'
+        +'<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+esc(a.name||a.email)+'</b> <span class="pill manual">'+esc(a.code)+'</span><br><small>'+esc(a.email)+(a.wa?' · '+esc(a.wa):'')+'</small><br><small>'+payout+'</small></div>'
+        +'<div style="text-align:right"><small>Klik '+a.clicks+' · Penjualan '+a.salesCount+'</small><br><b>Belum dibayar: '+fmtRp(a.commissionUnpaid)+'</b><br><small>Sudah dibayar: '+fmtRp(a.commissionPaid)+'</small></div></div>'
+        +(sales||'<p class="sub" style="margin:10px 0 0">Belum ada penjualan.</p>')+'</div>';
+    }).join("");
+    wrap.querySelectorAll("[data-aff-pay]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled=true;
+        apiFetch("/admin/affiliate-pay",{method:"POST",body:{invoice:b.getAttribute("data-aff-pay")}})
+          .then(function(){ toast("Komisi ditandai sudah dibayar."); loadAffiliates(); })
+          .catch(function(e){ b.disabled=false; toast("Gagal menandai: "+e.message); });
+      });
+    });
+  }).catch(function(){ errBox("affiliatesWrap", loadAffiliates); });
+}
+$("btnRefreshAffiliates").addEventListener("click", loadAffiliates);
+
 /* ---------- Dashboard ---------- */
 .greet-card{background:var(--white);border:1px solid var(--line-soft);border-radius:22px;box-shadow:var(--shadow);padding:28px 30px;position:relative;overflow:hidden}
 .greet-card::after{content:"";position:absolute;right:-46px;top:-46px;width:170px;height:170px;border-radius:50%;background:var(--orange-soft)}
@@ -314,6 +349,10 @@ tbody tr:last-child td{border-bottom:0}
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3D4B6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><line x1="13" y1="5" x2="13" y2="19"/></svg>
         Kupon
       </button>
+      <button class="nav-btn" type="button" data-nav="affiliates">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3D4B6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+        Affiliate
+      </button>
       <button class="nav-btn" type="button" data-nav="admins" id="navAdmins" style="display:none">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3D4B6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         Admin
@@ -434,6 +473,7 @@ tbody tr:last-child td{border-bottom:0}
             <div class="field"><label for="pPrice">Harga promo / jual (Rp)</label><input type="number" id="pPrice" min="0" step="1000" placeholder="150000" inputmode="numeric" required /><p class="hint">Tulis angka saja, tanpa titik. Contoh: 150000 untuk Rp150.000.</p></div>
             <div class="field"><label for="pCouponNote">Catatan kupon di checkout (boleh kosong)</label><input type="text" id="pCouponNote" maxlength="200" placeholder="Misal: Pakai kode RUANGMENTOR buat diskon 50%" /><p class="hint">Tampil di halaman checkout produk ini, di bawah kolom kode kupon. Kosongkan kalau tidak perlu.</p></div>
             <div class="field"><label>Status produk</label><div class="check-row"><label><input type="checkbox" id="pActive" checked /> Aktif (bisa dibeli &amp; tampil di member area)</label></div></div>
+            <div class="field"><label>Affiliate</label><div class="check-row"><label><input type="checkbox" id="pAffiliate" checked /> Affiliate dibuka (komisi 25% buat yang promosiin produk ini)</label></div></div>
           </div>
           <div class="field" style="margin-top:6px">
             <label>Link akses produk</label>
@@ -485,6 +525,15 @@ tbody tr:last-child td{border-bottom:0}
       <div class="card">
         <h2>Daftar kupon</h2>
         <div id="couponsWrap"><div class="empty">Memuat kupon…</div></div>
+      </div>
+    </section>
+
+    <section class="section" id="sec-affiliates">
+      <div class="page-head"><h1>Affiliate</h1><p>Komisi 25% dari harga yang dibayar pembeli. Komisi masuk setelah pembayaran sukses, pencairan manual: transfer ke info pencairan affiliate-nya, lalu tandai sudah dibayar.</p></div>
+      <div class="card">
+        <div class="card-head"><div><h2>Daftar affiliate</h2><p class="sub" style="margin-bottom:0">Diurutkan dari komisi belum dibayar terbesar.</p></div>
+        <button class="btn-small ghost" type="button" id="btnRefreshAffiliates">Muat ulang</button></div>
+        <div id="affiliatesWrap" style="margin-top:18px"><div class="empty">Memuat affiliate…</div></div>
       </div>
     </section>
 
@@ -648,7 +697,7 @@ function goNotAdmin(){
 var navBtns = document.querySelectorAll("[data-nav]");
 function switchSection(name){
   navBtns.forEach(function(b){ b.classList.toggle("active", b.getAttribute("data-nav")===name); });
-  ["dashboard","members","orders","products","coupons","admins"].forEach(function(s){
+  ["dashboard","members","orders","products","coupons","affiliates","admins"].forEach(function(s){
     $("sec-"+s).classList.toggle("show", s===name);
   });
   window.scrollTo(0,0);
@@ -656,6 +705,7 @@ function switchSection(name){
   if(name==="orders"){ loadOrders(); fillManualProducts(); }
   if(name==="products") loadProducts();
   if(name==="coupons") loadCoupons();
+  if(name==="affiliates") loadAffiliates();
   if(name==="admins") loadAdmins();
   if(name==="dashboard") loadDashboard();
 }
@@ -1038,7 +1088,7 @@ $("pId").addEventListener("input", function(){ this.dataset.touched="1"; this.va
 
 function resetProductForm(){
   state.editingId=null;
-  $("productForm").reset(); $("pActive").checked=true; $("pId").disabled=false; delete $("pId").dataset.touched;
+  $("productForm").reset(); $("pActive").checked=true; $("pAffiliate").checked=true; $("pId").disabled=false; delete $("pId").dataset.touched;
   $("linksEditor").innerHTML=""; $("linksEditor").appendChild(linkRow());
   $("lessonsEditor").innerHTML="";
   $("productFormTitle").textContent="Tambah produk";
@@ -1055,7 +1105,7 @@ function editProduct(p){
   $("pPrice").value=p.priceIdr!=null?p.priceIdr:"";
   $("pOldPrice").value=p.oldPriceIdr?p.oldPriceIdr:"";
   $("pCouponNote").value=p.couponNote||"";
-  $("pActive").checked=p.active!==false;
+  $("pActive").checked=p.active!==false; $("pAffiliate").checked=p.affiliateEnabled!==false;
   $("linksEditor").innerHTML="";
   var links=p.links||[];
   if(links.length) links.forEach(function(l){ $("linksEditor").appendChild(linkRow(l)); });
@@ -1079,7 +1129,7 @@ $("productForm").addEventListener("submit", function(e){
   if(!pid){ showMsg("productMsg", false, "ID produk wajib diisi (huruf kecil, angka, strip)."); return; }
   if(isNaN(price)||price<0){ showMsg("productMsg", false, "Harga wajib diisi dengan angka yang benar."); return; }
   if(oldPriceRaw&&(isNaN(oldPrice)||oldPrice<=price)){ showMsg("productMsg", false, "Harga awal dicoret harus lebih besar dari harga promo."); return; }
-  var body={ productId:pid, name:name, priceIdr:price, oldPriceIdr:oldPrice, couponNote:$("pCouponNote").value.trim(), links:collectLinks(), lessons:collectLessons(), active:$("pActive").checked };
+  var body={ productId:pid, name:name, priceIdr:price, oldPriceIdr:oldPrice, couponNote:$("pCouponNote").value.trim(), links:collectLinks(), lessons:collectLessons(), active:$("pActive").checked, affiliateEnabled:$("pAffiliate").checked };
   var btn=$("btnSaveProduct"); btn.disabled=true; btn.textContent="Menyimpan…";
   var req = state.editingId
     ? apiFetch("/admin/products/"+encodeURIComponent(state.editingId), { method:"PUT", body:body })
