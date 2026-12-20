@@ -676,6 +676,9 @@ function loadAffiliates(){
           +'<span style="display:flex;gap:10px;align-items:center"><b>'+fmtRp(x.commission)+'</b>'+btn+'</span></div>';
       }).join("");
       var payout=a.payout&&a.payout.number ? esc(a.payout.method)+' '+esc(a.payout.number)+' a.n. '+esc(a.payout.name) : 'Info pencairan belum diisi';
+      var waNum=normalizeWa(a.wa||"");
+      var waMsg="Halo Kak "+(a.name||"")+", komisi affiliate Ruang Mentor sebesar "+fmtRp(a.commissionUnpaid)+" sudah dicairkan ke "+(a.payout&&a.payout.number ? a.payout.method+" "+a.payout.number+" a.n. "+a.payout.name : "rekening yang terdaftar")+". Terima kasih sudah promosi Ruang Mentor. — Ruang Mentor";
+      var waBtn=waNum ? '<br><a class="btn-small" target="_blank" rel="noopener" style="background:#25D366;color:#fff;border:1px solid #1DA851;text-decoration:none;display:inline-block;margin-top:6px" href="https://wa.me/'+waNum+'?text='+encodeURIComponent(waMsg)+'">WA Komisi Dicairkan</a>' : '';
       return '<div style="border:1px solid #eee;border-radius:14px;padding:16px;margin-bottom:14px">'
         +'<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+esc(a.name||a.email)+'</b> <span class="pill manual">'+esc(a.code)+'</span><br><small>'+esc(a.email)+(a.wa?' · '+esc(a.wa):'')+'</small><br><small>'+payout+'</small></div>'
         +'<div style="text-align:right"><small>Klik '+a.clicks+' · Penjualan '+a.salesCount+'</small><br><b>Belum dibayar: '+fmtRp(a.commissionUnpaid)+'</b><br><small>Sudah dibayar: '+fmtRp(a.commissionPaid)+'</small></div></div>'
