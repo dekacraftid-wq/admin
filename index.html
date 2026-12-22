@@ -383,7 +383,7 @@ tbody tr:last-child td{border-bottom:0}
       <div class="toolbar">
         <div class="search-box">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7A8499" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="search" id="memberSearch" placeholder="Cari nama atau email member…" aria-label="Cari member" />
+          <input type="search" id="memberSearch" placeholder="Cari nama, email, atau nomor WA member…" aria-label="Cari member" />
         </div>
         <select id="memberProductFilter" aria-label="Saring member per produk" style="padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;font-size:.95rem;color:var(--navy);background:var(--white);min-height:48px;font-weight:600"><option value="">Semua produk</option></select>
         <span id="memberCount" style="font-weight:700;color:var(--navy-soft);font-size:.92rem"></span>
@@ -798,7 +798,7 @@ function renderMembers(){
   var list=state.members.filter(function(m){
     if(state.memberProduct && memberOwned(m).indexOf(state.memberProduct)<0) return false;
     if(!q) return true;
-    return (m.name||"").toLowerCase().indexOf(q)>-1 || (m.email||"").toLowerCase().indexOf(q)>-1;
+    var qd=q.replace(/[^0-9]/g,""); var wa=String(m.wa||m.whatsapp||m.phone||"").replace(/[^0-9]/g,""); return (m.name||"").toLowerCase().indexOf(q)>-1 || (m.email||"").toLowerCase().indexOf(q)>-1 || (qd && wa.indexOf(qd)>-1) || (qd && wa.indexOf(qd.replace(/^0/,"62"))>-1);
   });
   $("memberCount").textContent=list.length+" member";
   $("membersWrap").innerHTML=membersTable(list);
