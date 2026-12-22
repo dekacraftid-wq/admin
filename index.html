@@ -461,11 +461,11 @@ tbody tr:last-child td{border-bottom:0}
         </form>
       </div>
 
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 14px;flex-wrap:wrap">
+      <div id="productListWrap"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 14px;flex-wrap:wrap">
         <h2 style="margin:0;font-size:1.25rem;font-weight:800">Semua produk</h2>
         <button class="btn-small ghost" type="button" id="btnRefreshProducts">Muat ulang</button>
       </div>
-      <div id="productsWrap"></div>
+      <div id="productsWrap"></div></div>
     </section>
 
     <!-- ===== ADMIN ===== -->
@@ -1107,7 +1107,7 @@ function resetProductForm(){
   $("productFormTitle").textContent="Tambah produk";
   $("productFormSub").textContent="Isi nama, harga, dan link aksesnya. Link bisa lebih dari satu — misalnya link Drive buat file dan link YouTube buat rekaman kelas.";
   $("btnSaveProduct").textContent="Simpan produk";
-  $("btnCancelEdit").style.display="none";
+  $("btnCancelEdit").style.display="none"; $("productListWrap").style.display="";
   $("productMsg").className="msg"; $("productMsg").textContent="";
 }
 $("btnCancelEdit").addEventListener("click", resetProductForm);
@@ -1129,7 +1129,7 @@ function editProduct(p){
   $("productFormTitle").textContent="Edit produk: "+(p.name||state.editingId);
   $("productFormSub").textContent="ID produk tidak bisa diubah. Perubahan harga dan link langsung berlaku setelah disimpan.";
   $("btnSaveProduct").textContent="Simpan perubahan";
-  $("btnCancelEdit").style.display="inline-flex";
+  $("btnCancelEdit").style.display="inline-flex"; $("productListWrap").style.display="none";
   $("sec-products").scrollIntoView({behavior:"smooth",block:"start"});
 }
 $("productForm").addEventListener("submit", function(e){
