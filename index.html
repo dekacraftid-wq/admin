@@ -1063,7 +1063,9 @@ function lessonRow(lesson){
     +'<button class="btn-small ghost ls-up" type="button">↑ Naik</button>'
     +'<button class="btn-small ghost ls-down" type="button">↓ Turun</button>'
     +'<button class="btn-small ghost ls-del" type="button">Hapus materi</button>'
+    +'<button class="btn-small ls-insert" type="button" style="background:#ff6b00;color:#fff;border:0">+ Sisipkan materi di bawah ini</button>'
     +'</div>';
+  row.querySelector(".ls-insert").addEventListener("click", function(){ var nr=lessonRow({chapter: row.querySelector(".ls-chapter") ? row.querySelector(".ls-chapter").value : ""}); row.parentNode.insertBefore(nr,row.nextSibling); renumberLessons(); nr.scrollIntoView({behavior:"smooth",block:"center"}); });
   row.querySelector(".ls-del").addEventListener("click", function(){ row.remove(); renumberLessons(); });
   row.querySelector(".ls-up").addEventListener("click", function(){
     var prev=row.previousElementSibling; if(prev){ row.parentNode.insertBefore(row,prev); renumberLessons(); }
