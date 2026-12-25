@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - "admin-upload.html"
+      - ".github/workflows/deploy-admin.yml"
 permissions:
   contents: write
 jobs:
