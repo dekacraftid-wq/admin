@@ -353,9 +353,9 @@ tbody tr:last-child td{border-bottom:0}
         <div class="stat"><div class="s-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF6B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div><div class="s-num" id="statPending">—</div><div class="s-label">Order menunggu pembayaran</div></div>
         <div class="stat"><div class="s-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF6B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div><div class="s-num" id="statRevenue">—</div><div class="s-label">Total pemasukan (sudah bayar + manual)</div></div>
         <div class="stat"><div class="s-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF6B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></div><div class="s-num" id="statProducts">—</div><div class="s-label">Produk aktif</div></div>
-      </div>
+      </div><div id="settlementBox" style="margin-top:16px;background:#fff;border:1px solid #eee;border-radius:16px;padding:18px"></div>
       <div class="card">
-        </div><div class="card" id="settlementBox"></div><div class="card"><div class="card-head">
+        <div class="card-head">
           <div><h2>Order terbaru</h2><p class="sub" style="margin-bottom:0">20 pembayaran per halaman, semua status. Geser ke bawah di dalam kotak, pakai panah buat halaman berikutnya.</p></div>
           <button class="btn-small ghost" type="button" id="btnRefreshDash">Muat ulang</button>
         </div>
@@ -735,7 +735,7 @@ function renderDashStats(){
   $("statRevenue").textContent = fmtRp(rev);
 
   // Pencairan Doku otomatis: H+1 hari kerja, fee QRIS 555 (<=100rb) / 0,7%, VA 4440
-  var HOL={"2026-12-25":1,"2027-01-01":1};
+  var HOL={"2026-12-24":1,"2026-12-25":1,"2027-01-01":1};
   function settleDate(d){var x=new Date(d);do{x.setDate(x.getDate()+1);}while(x.getDay()===0||x.getDay()===6||HOL[x.toISOString().slice(0,10)]);return x;}
   function fee(o){var a=Number(o.amount)||0;var ch=((o.channel||o.method||"")+"").toUpperCase();if(ch.indexOf("QRIS")>=0)return a<=100000?555:Math.round(a*0.007);if(ch.indexOf("VA")>=0||ch.indexOf("VIRTUAL")>=0)return 4440;return 555;}
   var today=new Date();today.setHours(23,59,59,999);
