@@ -733,6 +733,17 @@ function renderDashStats(){
   var pc=$("pendingCount"); pc.textContent=pending.length; pc.classList.toggle("show", pending.length>0);
   var rev = state.orders.filter(function(o){ return o.status==="PAID"||o.status==="MANUAL_APPROVED"; }).reduce(function(s,o){ return s+(Number(o.amount)||0); },0);
   $("statRevenue").textContent = fmtRp(rev);
+
+  // Pencairan Doku otomatis: H+1 hari kerja, fee QRIS 555 (<=100rb) / 0,7%, VA 4440
+  var HOL={"2026-12-25":1,"2027-01-01":1};
+  function settleDate(d){var x=new Date(d);do{x.setDate(x.getDate()+1);}while(x.getDay()===0||x.getDay()===6||HOL[x.toISOString().slice(0,10)]);return x;}
+  function fee(o){var a=Number(o.amount)||0;var ch=((o.channel||o.method||"")+"").toUpperCase();if(ch.indexOf("QRIS")>=0)return a<=100000?555:Math.round(a*0.007);if(ch.indexOf("VA")>=0||ch.indexOf("VIRTUAL")>=0)return 4440;return 555;}
+  var today=new Date();today.setHours(23,59,59,999);
+  var batches={};
+  state.orders.filter(function(o){return o.status==="PAID";}).forEach(function(o){var sd=settleDate(o.createdAt);var k=sd.toISOString().slice(0,10);if(!batches[k])batches[k]={date:sd,gross:0,fee:0,n:0};batches[k].gross+=Number(o.amount)||0;batches[k].fee+=fee(o);batches[k].n++;});
+  var keys=Object.keys(batches).sort();var done=0,wait=0,rows="";
+  keys.forEach(function(k){var b=batches[k];var net=b.gross-b.fee;var isDone=b.date<=today;if(isDone)done+=net;else wait+=net;rows+="<div style='display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #f3f3f3'><span>"+(isDone?"✅ Sudah ditransfer":"⏳ Belum ditransfer")+" — "+b.date.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+" ("+b.n+" transaksi)</span><b>"+fmtRp(net)+"</b></div>";});
+  $("settlementBox").innerHTML="<h3 style='margin:0 0 6px'>Pencairan Doku</h3><div style='display:flex;gap:24px;flex-wrap:wrap'><div>Sudah ditransfer<br><b style='font-size:1.3rem'>"+fmtRp(done)+"</b></div><div>Belum ditransfer<br><b style='font-size:1.3rem'>"+fmtRp(wait)+"</b></div></div>"+rows+"<p style='color:#888;font-size:.82rem;margin:8px 0 0'>Otomatis dari transaksi Doku sukses, jadwal H+1 hari kerja, sudah dipotong biaya QRIS/VA.</p>";
   $("statProducts").textContent = state.products.filter(function(p){ return p.active!==false; }).length;
   var perPage=20;
   var totalPages=Math.max(1, Math.ceil(state.orders.length/perPage));
